@@ -8,15 +8,21 @@ XRift ワールドテンプレート標準の依存パッケージのみで動�
 
 ## 導入
 
-### 1. ファイルの配置
+### エージェントで導入
 
-[Releases](https://github.com/WebXR-JP/bangeo-qa/releases/latest) から最新の `bangeo-qa-v*.zip` をダウンロードして展開し、中の `bangeo-qa/` フォルダをワールドプロジェクトの `src/components/bangeo-qa/` へ配置します。
+以下の文をコーディングエージェントへそのまま渡します。
 
-（`git clone` の場合は `packages/bangeo-qa/src/` を `src/components/bangeo-qa/` へコピーしてください）
+```text
+https://github.com/WebXR-JP/bangeo-qa/releases/latest の最新 ZIP を取得・展開し、
+中の bangeo-qa/ を src/components/bangeo-qa/ へ配置して、
+ワールドのルートに <BangeoQAWorldWidget position={[0, 1.3, -2.5]} worldVersion="1.0.0" /> を追加し、
+npx tsc --noEmit で型チェックしてください。
+```
 
-### 2. ワールドへ配置
+### 手動で導入
 
-ワールドのコンポーネントに `<BangeoQAWorldWidget />` を 1 行追加します。
+1. [Releases](https://github.com/WebXR-JP/bangeo-qa/releases/latest) から最新の `bangeo-qa-v*.zip` をダウンロードし、中の `bangeo-qa/` を `src/components/bangeo-qa/` へ配置します。
+2. ワールドのコンポーネントに 1 行追加します。
 
 ```tsx
 import { BangeoQAWorldWidget } from './components/bangeo-qa/xrift';
@@ -24,12 +30,6 @@ import { BangeoQAWorldWidget } from './components/bangeo-qa/xrift';
 export function MyWorld() {
   return <BangeoQAWorldWidget position={[0, 1.3, -2.5]} worldVersion="1.0.0" />;
 }
-```
-
-### 3. 確認
-
-```bash
-npx tsc --noEmit
 ```
 
 ## 使い方
