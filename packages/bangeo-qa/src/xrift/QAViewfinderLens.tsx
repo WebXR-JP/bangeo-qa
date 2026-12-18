@@ -85,13 +85,15 @@ export function QAViewfinderLens({
             float reticle = clamp(targetRing + centerDot + max(crossH, crossV) * 0.75, 0.0, 1.0);
 
             // ガラスレンズの縁ハイライトとわずかな左上反射
-            float rim = smoothstep(0.86, 0.99, r) * 0.55;
-            float spec = smoothstep(0.55, 0.15, length(centered - vec2(-0.38, 0.42))) * 0.14;
+            float rim = smoothstep(0.86, 0.99, r) * 0.45;
+            float spec = smoothstep(0.55, 0.15, length(centered - vec2(-0.38, 0.42))) * 0.08;
 
             vec3 col = texCol + vec3(spec) + uAccent * rim;
             col = mix(col, mix(uAccent, vec3(1.0), 0.55), reticle);
 
             gl_FragColor = vec4(col, 0.98);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
           }
         `,
       }),
