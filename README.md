@@ -27,9 +27,6 @@ import { BangeoQAWorldWidget } from './components/bangeo-qa/xrift';
 
 <BangeoQAWorldWidget position={[0, 1.3, -2.5]} worldVersion="1.0.0" />
 ```
-
-### 3. 確認
-`npx tsc --noEmit` で型エラーがないことを確認する。
 ````
 
 ### 手動で導入
