@@ -8,16 +8,29 @@ XRift ワールドテンプレート標準の依存パッケージのみで動�
 
 ## 導入
 
-### エージェントで導入
+コーディングエージェントへそのまま渡して導入できます。
 
-以下の文をコーディングエージェントへそのまま渡します。
+````markdown
+この XRift ワールドプロジェクトに `bangeo-qa` を導入してください。
 
-```text
-https://github.com/WebXR-JP/bangeo-qa/releases/latest の最新 ZIP を取得・展開し、
-中の bangeo-qa/ を src/components/bangeo-qa/ へ配置して、
-ワールドのルートに <BangeoQAWorldWidget position={[0, 1.3, -2.5]} worldVersion="1.0.0" /> を追加し、
-npx tsc --noEmit で型チェックしてください。
+### 1. 最新リリース ZIP の取得と配置
+1. `https://api.github.com/repos/WebXR-JP/bangeo-qa/releases/latest` から最新の `bangeo-qa-v*.zip` を取得する。
+2. 一時ディレクトリに展開し、中の `bangeo-qa/` を `src/components/bangeo-qa/` へ配置する。
+   - Release ZIP を取得できない場合は `git clone --depth 1 https://github.com/WebXR-JP/bangeo-qa.git` し、`packages/bangeo-qa/src/` を `src/components/bangeo-qa/` へコピーする。
+3. 使用した一時ファイルを削除する。
+
+### 2. ワールドへの組み込み
+ワールド本体コンポーネント（`<Canvas>` 内）に以下を追加し、スポーン地点から見えやすい入口付近へ配置する。
+
+```tsx
+import { BangeoQAWorldWidget } from './components/bangeo-qa/xrift';
+
+<BangeoQAWorldWidget position={[0, 1.3, -2.5]} worldVersion="1.0.0" />
 ```
+
+### 3. 確認
+`npx tsc --noEmit` で型エラーがないことを確認する。
+````
 
 ### 手動で導入
 
