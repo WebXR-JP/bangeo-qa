@@ -3,38 +3,34 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { Billboard, Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { useBangeoQA, type QAToolMode } from './BangeoQAProvider';
-import { GlassButton, playTone } from './glass-ui';
+import { playTone } from './glass-ui';
 import {
   Grabbable,
   type BridgeGrabbableTransform,
   type BridgeGrabHoldEvent,
 } from './glass-ui/interactBridge';
-import { createRasenganShellMaterial } from './glassVisuals';
-import { QA_ICONS } from './qaIcons';
-
-const noRaycast = () => {};
 
 export interface QAOrb3DProps {
-  /** 待機時に玉が浮かんでいるワールド内の初期位置 */
+  /** 待機時に虫眼鏡が浮かんでいるワールド内の初期位置 */
   homePosition?: [number, number, number];
-  /** 玉の半径（メートル、デフォルト: 0.068） */
+  /** 虫眼鏡レンズの半径（メートル、デフォルト: 0.085） */
   radius?: number;
-  /** XRift Grabbable / Interactable ID のプレフィックス */
+  /** XRift Grabbable ID のプレフィックス */
   orbId?: string;
 }
 
 /**
- * XRift Grabbable 対応の「掴めるフィードバックオーブ（螺旋丸風）」
+ * XRift Grabbable 対応の「掴めるフィードバック虫眼鏡」
  *
- * - 玉を掴む (onGrab): フィードバックモードが有効になり、手元に持って歩けます。
- * - 掴んだまま「使う」(onUseStart: VRトリガー / クリック / スマホ使うボタン):
- *   選択中のモード（1: 虫眼鏡撮影 / 2: 音声入力 / 3: 一覧パネル）を実行します。
- * - キーボード 1 / 2 / 3 または玉の下の 1 / 2 / 3 ボタンでモードを切り替えられます。
- * - 玉を離す (onRelease): 初期位置へ戻り、UIが閉じます。
+ * - 入口に浮かぶ虫眼鏡を Grab（掴む）すると、手元のオブジェクトは隠れて
+ *   プレイヤーの真ん前にリアルタイム拡大の虫眼鏡ファインダー＋操作バーが現れます。
+ * - 掴んだまま「使う」(VRトリガー / クリック / スマホ使うボタン) で、
+ *   選択中のモード（1: 3秒カウントダウン撮影 / 2: 音声入力 / 3: 一覧パネル）を実行します。
+ * - 離す (onRelease) と初期位置へ戻り、すべてのUIが閉じます。
  */
 export function QAOrb3D({
   homePosition = [0, 1.25, -2.5],
-  radius = 0.068,
+  radius = 0.085,
   orbId = 'bangeo-qa-orb',
 }: QAOrb3DProps) {
   const { camera, scene } = useThree();
@@ -60,46 +56,13 @@ export function QAOrb3D({
     scale: 1,
   }));
 
-  const outerShellRef = useRef<THREE.Mesh>(null);
-  const innerShellRef = useRef<THREE.Mesh>(null);
-  const particlesRef = useRef<THREE.Points>(null);
-  const menuRef = useRef<THREE.Group>(null);
-
+  const loupeModelRef = useRef<THREE.Group>(null);
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const camPos = useMemo(() => new THREE.Vector3(), []);
   const camQuat = useMemo(() => new THREE.Quaternion(), []);
   const forward = useMemo(() => new THREE.Vector3(), []);
   const aimTarget = useMemo(() => new THREE.Vector3(), []);
   const lastReportedPosRef = useRef<THREE.Vector3>(new THREE.Vector3());
-
-  // 螺旋丸の2層エネルギーシェーダー
-  const outerMat = useMemo(() => createRasenganShellMaterial('#e0f2fe', '#38bdf8'), []);
-  const innerMat = useMemo(() => createRasenganShellMaterial('#ffffff', '#7dd3fc'), []);
-
-  // 周囲を舞う微細エネルギー粒子
-  const particleGeo = useMemo(() => {
-    const count = 48;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const r = radius * (1.05 + Math.random() * 0.45);
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-      positions[i * 3 + 2] = r * Math.cos(phi);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    return geo;
-  }, [radius]);
-
-  useEffect(() => {
-    return () => {
-      outerMat.dispose();
-      innerMat.dispose();
-      particleGeo.dispose();
-    };
-  }, [outerMat, innerMat, particleGeo]);
 
   /** プレイヤーの目の前に 3D 一覧パネルを呼び出す / しまう */
   const handleToggleBoardInFront = useCallback(
@@ -142,10 +105,7 @@ export function QAOrb3D({
     (mode: QAToolMode) => {
       setActiveToolMode(mode);
       playTone('on');
-      if (mode === 1) {
-        setIsBoardOpen(false);
-        setIsPinMode(true);
-      } else if (mode === 2) {
+      if (mode === 1 || mode === 2) {
         setIsBoardOpen(false);
         setIsPinMode(true);
       } else if (mode === 3) {
@@ -156,19 +116,15 @@ export function QAOrb3D({
     [handleToggleBoardInFront, setActiveToolMode, setIsBoardOpen, setIsPinMode],
   );
 
-  /** キーボード 1 / 2 / 3 でモード切替（玉を掴んで有効な間） */
+  /** キーボード 1 / 2 / 3 でモード切替（掴んで有効な間） */
   useEffect(() => {
     if (!isQAEnabled) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if (e.key === '1') {
-        selectMode(1);
-      } else if (e.key === '2') {
-        selectMode(2);
-      } else if (e.key === '3') {
-        selectMode(3);
-      }
+      if (e.key === '1') selectMode(1);
+      else if (e.key === '2') selectMode(2);
+      else if (e.key === '3') selectMode(3);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -209,7 +165,6 @@ export function QAOrb3D({
       if (!isPinMode) {
         setIsPinMode(true);
       } else {
-        playTone('on');
         triggerCapture();
       }
     } else if (activeToolMode === 2) {
@@ -234,6 +189,12 @@ export function QAOrb3D({
     const t = state.clock.elapsedTime;
     camera.getWorldPosition(camPos);
     camera.getWorldQuaternion(camQuat);
+
+    // 待機中の虫眼鏡を穏やかに浮遊・微揺れさせる
+    if (loupeModelRef.current && !isQAEnabled) {
+      loupeModelRef.current.position.y = Math.sin(t * 2.0) * 0.025;
+      loupeModelRef.current.rotation.y = Math.sin(t * 0.9) * 0.25;
+    }
 
     // 虫眼鏡モード中は視線の先のヒット座標を更新して撮影ポイントとして共有
     if (isQAEnabled && isPinMode && !pendingDraft) {
@@ -260,32 +221,6 @@ export function QAOrb3D({
         setOrbAimPosition([aimTarget.x, aimTarget.y, aimTarget.z]);
       }
     }
-
-    // 螺旋丸の高速回転とエネルギー脈動
-    const speed = isQAEnabled ? 1.5 : 0.85;
-    outerMat.uniforms.uTime.value = t * speed;
-    innerMat.uniforms.uTime.value = -t * speed * 1.4;
-    outerMat.uniforms.uEnergy.value = isQAEnabled ? 1.25 : 0.9;
-    innerMat.uniforms.uEnergy.value = isQAEnabled ? 1.35 : 0.95;
-    outerMat.uniforms.uSwirlColor.value.set('#38bdf8');
-
-    if (outerShellRef.current) {
-      outerShellRef.current.rotation.y = t * 2.2 * speed;
-      outerShellRef.current.rotation.x = t * 1.3 * speed;
-    }
-    if (innerShellRef.current) {
-      innerShellRef.current.rotation.y = -t * 3.1 * speed;
-      innerShellRef.current.rotation.z = t * 2.4 * speed;
-      innerShellRef.current.scale.setScalar(1 + Math.sin(t * 6.0) * 0.04);
-    }
-    if (particlesRef.current) {
-      particlesRef.current.rotation.y = t * 1.8 * speed;
-      particlesRef.current.rotation.z = -t * 1.1 * speed;
-    }
-
-    if (menuRef.current && isQAEnabled) {
-      menuRef.current.lookAt(camPos);
-    }
   });
 
   return (
@@ -298,42 +233,52 @@ export function QAOrb3D({
         onRelease={handleRelease}
         onUseStart={handleUseStart}
       >
-        {/* 螺旋丸風エネルギーオーブ本体（ローカル原点基準） */}
-        <group>
-          <mesh ref={outerShellRef} material={outerMat}>
-            <sphereGeometry args={[radius, 36, 36]} />
-          </mesh>
-
-          <mesh ref={innerShellRef} material={innerMat}>
-            <sphereGeometry args={[radius * 0.68, 28, 28]} />
-          </mesh>
-
+        {/* 待機時のみ入口に虫眼鏡オブジェクトを表示（掴んでいる間はサイドを完全に消して真ん前のUIに集約） */}
+        <group ref={loupeModelRef} visible={!isQAEnabled}>
+          {/* ガラスレンズ本体 */}
           <mesh>
-            <sphereGeometry args={[radius * 0.34, 20, 20]} />
-            <meshBasicMaterial
-              color="#e0f2fe"
+            <circleGeometry args={[radius, 40]} />
+            <meshPhysicalMaterial
+              color="#bae6fd"
               transparent
-              opacity={0.55}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
+              opacity={0.34}
+              roughness={0.08}
+              metalness={0.1}
+              clearcoat={1}
+              side={THREE.DoubleSide}
             />
           </mesh>
-        </group>
 
-        {/* 周囲を舞う微細エネルギー粒子（レイキャスト対象外） */}
-        <points ref={particlesRef} geometry={particleGeo} raycast={noRaycast}>
-          <pointsMaterial
-            color="#bae6fd"
-            size={0.0075}
-            transparent
-            opacity={0.75}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-          />
-        </points>
+          {/* レンズ外周のメタリック・シアン発光リム */}
+          <mesh>
+            <torusGeometry args={[radius + 0.005, 0.0085, 16, 48]} />
+            <meshStandardMaterial
+              color="#e0f2fe"
+              emissive="#38bdf8"
+              emissiveIntensity={0.65}
+              roughness={0.2}
+              metalness={0.7}
+            />
+          </mesh>
 
-        {/* 待機時の浮遊ラベル */}
-        {!isQAEnabled && (
+          {/* 虫眼鏡の持ち手（斜め下右） */}
+          <group
+            position={[radius * 0.88, -radius * 0.88, 0]}
+            rotation={[0, 0, Math.PI / 4]}
+          >
+            <mesh>
+              <cylinderGeometry args={[0.01, 0.013, radius * 1.15, 16]} />
+              <meshStandardMaterial
+                color="#334155"
+                emissive="#0ea5e9"
+                emissiveIntensity={0.25}
+                roughness={0.3}
+                metalness={0.75}
+              />
+            </mesh>
+          </group>
+
+          {/* 待機時の浮遊ラベル */}
           <Billboard position={[0, radius + 0.055, 0]}>
             <Text
               fontSize={0.024}
@@ -346,54 +291,7 @@ export function QAOrb3D({
               フィードバック
             </Text>
           </Billboard>
-        )}
-
-        {/* 掴んでいる間、手元の玉の下に表示される 1 / 2 / 3 モード切替 */}
-        {isQAEnabled && (
-          <group ref={menuRef} position={[0, -(radius + 0.068), 0]} name="bangeo-qa-orb-menu">
-            <GlassButton
-              id={`${orbId}-mode-1`}
-              position={[-0.088, 0, 0]}
-              shape="round"
-              size={0.048}
-              icon={QA_ICONS.target}
-              label="1 撮影"
-              labelWidth={0.078}
-              on={activeToolMode === 1}
-              tint="#ff5c7a"
-              hint="1: 虫眼鏡・撮影モード"
-              onPress={() => selectMode(1)}
-            />
-
-            <GlassButton
-              id={`${orbId}-mode-2`}
-              position={[0, 0, 0]}
-              shape="round"
-              size={0.048}
-              icon={QA_ICONS.mic}
-              label="2 音声"
-              labelWidth={0.078}
-              on={activeToolMode === 2}
-              tint="#38bdf8"
-              hint="2: 音声入力モード"
-              onPress={() => selectMode(2)}
-            />
-
-            <GlassButton
-              id={`${orbId}-mode-3`}
-              position={[0.088, 0, 0]}
-              shape="round"
-              size={0.048}
-              icon={QA_ICONS.check}
-              label="3 一覧"
-              labelWidth={0.078}
-              on={activeToolMode === 3}
-              tint="#34d399"
-              hint="3: 一覧パネル"
-              onPress={() => selectMode(3)}
-            />
-          </group>
-        )}
+        </group>
       </Grabbable>
     </group>
   );

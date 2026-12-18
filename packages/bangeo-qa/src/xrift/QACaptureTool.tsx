@@ -55,6 +55,9 @@ export function QACaptureTool({
     isQAEnabled,
     isPinMode,
     setIsPinMode,
+    setIsBoardOpen,
+    setBoardPose,
+    setActiveToolMode,
     pendingDraft,
     setPendingDraft,
     orbAimPosition,
@@ -78,7 +81,7 @@ export function QACaptureTool({
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // GlassPlate に内接する角丸ダーク裏打ち & 統一シアン色のホログラフィックリング
-  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(0.86, 0.135, 0.04), []);
+  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(1.04, 0.135, 0.04), []);
   const panelBackGeo = useMemo(() => createRoundedRectGeometry(0.94, 0.72, 0.11), []);
   const reticleMat = useMemo(() => createHoloRingMaterial('#38bdf8'), []);
 
@@ -324,6 +327,25 @@ export function QACaptureTool({
     voice,
   ]);
 
+  const handleOpenListInFront = useCallback(() => {
+    clearCountdown();
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    camera.getWorldPosition(p);
+    camera.getWorldQuaternion(q);
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+    fwd.y = 0;
+    if (fwd.lengthSq() < 0.001) fwd.set(0, 0, -1);
+    else fwd.normalize();
+    setBoardPose({
+      position: [p.x + fwd.x * 2.15, Math.max(1.25, p.y), p.z + fwd.z * 2.15],
+      rotation: [0, Math.atan2(-fwd.x, -fwd.z), 0],
+    });
+    setActiveToolMode(3);
+    setIsPinMode(false);
+    setIsBoardOpen(true);
+  }, [camera, clearCountdown, setActiveToolMode, setBoardPose, setIsBoardOpen, setIsPinMode]);
+
   const handleCancel = useCallback(() => {
     clearCountdown();
     voice.reset();
@@ -385,15 +407,15 @@ export function QACaptureTool({
               onCapture={handlePlacePinAndCapture}
             />
 
-            {/* レンズすぐ下の極薄1行操作バー */}
+            {/* レンズすぐ下の極薄1行操作バー（全操作を真ん前に集約） */}
             <group position={[0, -0.255, 0.005]} scale={0.68}>
-              <GlassPlate width={0.9} height={0.165}>
+              <GlassPlate width={1.08} height={0.165}>
                 <mesh position={[0, 0, -0.01]} geometry={slimBarBackGeo}>
                   <meshBasicMaterial color="#09101d" transparent opacity={0.76} />
                 </mesh>
                 <GlassButton
                   id={`${toolId}-quick-shot`}
-                  position={[-0.29, 0, 0.014]}
+                  position={[-0.38, 0, 0.014]}
                   shape="pill"
                   size={0.078}
                   width={0.22}
@@ -406,10 +428,10 @@ export function QACaptureTool({
                 />
                 <GlassButton
                   id={`${toolId}-timer-toggle`}
-                  position={[-0.06, 0, 0.014]}
+                  position={[-0.16, 0, 0.014]}
                   shape="pill"
                   size={0.072}
-                  width={0.17}
+                  width={0.16}
                   label={timerSec > 0 ? `${timerSec}秒` : '即時'}
                   on={timerSec > 0}
                   tint="#38bdf8"
@@ -418,10 +440,10 @@ export function QACaptureTool({
                 />
                 <GlassButton
                   id={`${toolId}-cycle-cat`}
-                  position={[0.15, 0, 0.014]}
+                  position={[0.04, 0, 0.014]}
                   shape="pill"
                   size={0.072}
-                  width={0.19}
+                  width={0.18}
                   label={
                     QUICK_CATEGORIES.find((c) => c.key === category)?.shortLabel ?? '不具合'
                   }
@@ -435,8 +457,20 @@ export function QACaptureTool({
                   }}
                 />
                 <GlassButton
+                  id={`${toolId}-open-list`}
+                  position={[0.25, 0, 0.014]}
+                  shape="pill"
+                  size={0.072}
+                  width={0.18}
+                  icon={QA_ICONS.check}
+                  label="一覧"
+                  tint="#34d399"
+                  hint="フィードバック一覧を開く"
+                  onPress={handleOpenListInFront}
+                />
+                <GlassButton
                   id={`${toolId}-slim-close`}
-                  position={[0.35, 0, 0.014]}
+                  position={[0.44, 0, 0.014]}
                   shape="round"
                   size={0.064}
                   icon={QA_ICONS.close}
