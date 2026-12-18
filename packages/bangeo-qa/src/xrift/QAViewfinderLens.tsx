@@ -39,7 +39,7 @@ export function QAViewfinderLens({
 
   const renderTarget = useMemo(
     () =>
-      new THREE.WebGLRenderTarget(320, 320, {
+      new THREE.WebGLRenderTarget(256, 256, {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         format: THREE.RGBAFormat,

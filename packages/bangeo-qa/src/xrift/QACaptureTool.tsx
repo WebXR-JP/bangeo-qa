@@ -2,13 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber';
 import { Billboard, Text } from '@react-three/drei';
 import * as THREE from 'three';
-import {
-  QA_CATEGORY_COLORS,
-  QA_CATEGORY_LABELS,
-  type QAAttachment,
-  type QACategory,
-  type SpatialAnnotation,
-} from '../core/schema';
+import type { QAAttachment, SpatialAnnotation } from '../core/schema';
 import { useVoiceInput } from '../core/voice';
 import { useBangeoQA } from './BangeoQAProvider';
 import { captureAnnotatedScreenshot } from './capture';
@@ -16,14 +10,6 @@ import { GlassButton, GlassField, GlassPlate, playTone } from './glass-ui';
 import { createHoloRingMaterial, createRoundedRectGeometry } from './glassVisuals';
 import { LOUPE_FOV, QAViewfinderLens } from './QAViewfinderLens';
 import { QA_ICONS } from './qaIcons';
-
-const QUICK_CATEGORIES: Array<{ key: QACategory; shortLabel: string }> = [
-  { key: 'bug', shortLabel: '不具合' },
-  { key: 'visual', shortLabel: '見た目' },
-  { key: 'collision', shortLabel: '判定' },
-  { key: 'performance', shortLabel: '重い' },
-  { key: 'suggestion', shortLabel: '提案' },
-];
 
 export interface QACaptureToolProps {
   /** 音声認識の言語（デフォルト: 'ja-JP'） */
@@ -67,7 +53,6 @@ export function QACaptureTool({
     setSelectedItemId,
   } = useBangeoQA();
 
-  const [category, setCategory] = useState<QACategory>('bug');
   const [noteText, setNoteText] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>('');
@@ -79,9 +64,9 @@ export function QACaptureTool({
   const aimPointRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.5, -2.5));
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // GlassPlate に内接する角丸ダーク裏打ち & 統一シアン色のホログラフィックリング
-  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(0.86, 0.135, 0.04), []);
-  const panelBackGeo = useMemo(() => createRoundedRectGeometry(0.94, 0.72, 0.11), []);
+  // GlassPlate に内接する角丸ダーク裏打ち（撮影バー & 送信モーダル）
+  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(0.64, 0.135, 0.04), []);
+  const panelBackGeo = useMemo(() => createRoundedRectGeometry(0.92, 0.62, 0.1), []);
   const reticleMat = useMemo(() => createHoloRingMaterial('#38bdf8'), []);
 
   useEffect(() => {
@@ -196,7 +181,6 @@ export function QACaptureTool({
       const capture = await captureAnnotatedScreenshot(gl, scene, camera, {
         fov: LOUPE_FOV,
         spatial,
-        caption: QA_CATEGORY_LABELS[category],
       });
       if (hudRef.current) hudRef.current.visible = true;
 
@@ -212,7 +196,7 @@ export function QACaptureTool({
         err instanceof Error ? `撮影スキップ: ${err.message}` : '丸印のみ設置しました',
       );
     }
-  }, [camera, category, clearCountdown, defaultRadius, gl, scene, setPendingDraft]);
+  }, [camera, clearCountdown, defaultRadius, gl, scene, setPendingDraft]);
 
   // タイマー設定に応じてカウントダウン（3 → 2 → 1 → 撮影）または即時撮影を実行
   const handlePlacePinAndCapture = useCallback(() => {
@@ -264,7 +248,7 @@ export function QACaptureTool({
           pendingDraft.capture.file,
           'screenshot',
           {
-            description: `bangeo-qa screenshot (${QA_CATEGORY_LABELS[category]})`,
+            description: 'bangeo-qa screenshot',
             annotations2D: pendingDraft.capture.annotations2D,
           },
         );
@@ -282,19 +266,16 @@ export function QACaptureTool({
       }
 
       const finalNote = noteText.trim() || `${voice.transcript} ${voice.interimTranscript}`.trim();
-      const title =
-        finalNote.length > 0
-          ? finalNote.slice(0, 36)
-          : `${QA_CATEGORY_LABELS[category]}の報告`;
+      const title = finalNote.length > 0 ? finalNote.slice(0, 36) : 'フィードバック';
       const body =
         finalNote.length > 0
           ? finalNote
-          : `3D空間 (${pendingDraft.spatial.position.map((v) => v.toFixed(1)).join(', ')}) に丸印ピンを設置しました。`;
+          : `3D座標 (${pendingDraft.spatial.position.map((v) => v.toFixed(1)).join(', ')})`;
 
       const created = await createItem({
         title,
         body,
-        category,
+        category: 'other',
         source: gl.xr.isPresenting ? 'vr' : 'desktop-3d',
         spatial: pendingDraft.spatial,
         attachments,
@@ -305,7 +286,7 @@ export function QACaptureTool({
       setPendingDraft(null);
       setNoteText('');
       voice.reset();
-      // 報告モードを閉じずそのまま次の照準へ戻り、次々とQA報告できるようにする
+      // 報告モードを閉じずそのまま次の照準へ戻り、次々と報告できるようにする
       setStatusMessage('投稿しました（続けて次を撮影できます）');
     } catch (err) {
       setStatusMessage(err instanceof Error ? `投稿失敗: ${err.message}` : '投稿に失敗しました');
@@ -313,13 +294,11 @@ export function QACaptureTool({
       setSubmitting(false);
     }
   }, [
-    category,
     client,
     createItem,
     gl.xr.isPresenting,
     noteText,
     pendingDraft,
-    setIsPinMode,
     setPendingDraft,
     setSelectedItemId,
     submitting,
@@ -406,15 +385,15 @@ export function QACaptureTool({
               onCapture={handlePlacePinAndCapture}
             />
 
-            {/* レンズすぐ下の極薄1行操作バー（全操作を真ん前に集約） */}
+            {/* レンズすぐ下の極薄1行操作バー（撮影 / 詳細 / 閉じる） */}
             <group position={[0, -0.255, 0.005]} scale={0.68}>
-              <GlassPlate width={0.9} height={0.165}>
+              <GlassPlate width={0.68} height={0.165}>
                 <mesh position={[0, 0, -0.01]} geometry={slimBarBackGeo}>
                   <meshBasicMaterial color="#09101d" transparent opacity={0.76} />
                 </mesh>
                 <GlassButton
                   id={`${toolId}-quick-shot`}
-                  position={[-0.29, 0, 0.014]}
+                  position={[-0.19, 0, 0.014]}
                   shape="pill"
                   size={0.078}
                   width={0.22}
@@ -426,26 +405,8 @@ export function QACaptureTool({
                   onPress={handlePlacePinAndCapture}
                 />
                 <GlassButton
-                  id={`${toolId}-cycle-cat`}
-                  position={[-0.06, 0, 0.014]}
-                  shape="pill"
-                  size={0.072}
-                  width={0.19}
-                  label={
-                    QUICK_CATEGORIES.find((c) => c.key === category)?.shortLabel ?? '不具合'
-                  }
-                  on
-                  tint={QA_CATEGORY_COLORS[category]}
-                  hint="カテゴリ切替"
-                  onPress={() => {
-                    const idx = QUICK_CATEGORIES.findIndex((c) => c.key === category);
-                    const next = QUICK_CATEGORIES[(idx + 1) % QUICK_CATEGORIES.length];
-                    setCategory(next.key);
-                  }}
-                />
-                <GlassButton
                   id={`${toolId}-open-detail`}
-                  position={[0.16, 0, 0.014]}
+                  position={[0.04, 0, 0.014]}
                   shape="pill"
                   size={0.072}
                   width={0.19}
@@ -457,7 +418,7 @@ export function QACaptureTool({
                 />
                 <GlassButton
                   id={`${toolId}-slim-close`}
-                  position={[0.35, 0, 0.014]}
+                  position={[0.24, 0, 0.014]}
                   shape="round"
                   size={0.068}
                   icon={QA_ICONS.close}
@@ -481,7 +442,7 @@ export function QACaptureTool({
           </group>
         ) : (
           <group scale={0.64}>
-            <GlassPlate width={0.98} height={0.76}>
+            <GlassPlate width={0.96} height={0.66}>
               <mesh position={[0, 0, -0.012]} geometry={panelBackGeo}>
                 <meshBasicMaterial color="#09101d" transparent opacity={0.84} />
               </mesh>
@@ -489,7 +450,7 @@ export function QACaptureTool({
               {/* 送信モーダルを閉じるボタン（Interactable） */}
               <GlassButton
                 id={`${toolId}-close`}
-                position={[0.39, 0.29, 0.016]}
+                position={[0.38, 0.24, 0.016]}
                 shape="round"
                 size={0.068}
                 icon={QA_ICONS.close}
@@ -503,29 +464,10 @@ export function QACaptureTool({
                 }}
               />
 
-              {/* カテゴリ選択ピルボタン行 */}
-              <group position={[-0.04, 0.28, 0.016]}>
-                {QUICK_CATEGORIES.map(({ key, shortLabel }, idx) => (
-                  <GlassButton
-                    key={key}
-                    id={`${toolId}-cat-${key}`}
-                    position={[-0.32 + idx * 0.16, 0, 0]}
-                    shape="pill"
-                    size={0.056}
-                    width={0.145}
-                    label={shortLabel}
-                    on={category === key}
-                    tint={QA_CATEGORY_COLORS[key]}
-                    hint={QA_CATEGORY_LABELS[key]}
-                    onPress={() => setCategory(key)}
-                  />
-                ))}
-              </group>
-
               {/* スクリーンショットプレビュー */}
               {previewTexture && (
-                <mesh position={[0, 0.08, 0.014]}>
-                  <planeGeometry args={[0.46, 0.25]} />
+                <mesh position={[-0.03, 0.13, 0.014]}>
+                  <planeGeometry args={[0.48, 0.27]} />
                   <meshBasicMaterial map={previewTexture} />
                 </mesh>
               )}
@@ -533,7 +475,7 @@ export function QACaptureTool({
               {/* GlassField: 音声文字起こし結果 & 手修正 */}
               <GlassField
                 id={`${toolId}-note`}
-                position={[0, -0.11, 0.016]}
+                position={[0, -0.075, 0.016]}
                 width={0.82}
                 height={0.08}
                 value={noteText}
@@ -544,7 +486,7 @@ export function QACaptureTool({
               />
 
               {/* 3連ガラスアクションボタン */}
-              <group position={[0, -0.235, 0.016]}>
+              <group position={[0, -0.195, 0.016]}>
                 <GlassButton
                   id={`${toolId}-capture`}
                   position={[-0.275, 0, 0]}
@@ -555,7 +497,7 @@ export function QACaptureTool({
                   label="再撮影"
                   tint="#ff5c7a"
                   hint="撮り直す"
-                  onPress={() => void handlePlacePinAndCapture()}
+                  onPress={handlePlacePinAndCapture}
                 />
 
                 <GlassButton
@@ -585,14 +527,14 @@ export function QACaptureTool({
                   label={submitting ? '...' : '投稿→次へ'}
                   tint="#34d399"
                   enabled={!submitting}
-                  hint="投稿して次のQAへ"
+                  hint="投稿して次の撮影へ"
                   onPress={() => void handleSubmitReport()}
                 />
               </group>
 
               {(voice.error || statusMessage) && (
                 <Text
-                  position={[0, -0.325, 0.014]}
+                  position={[0, -0.28, 0.014]}
                   fontSize={0.023}
                   color={voice.error ? '#fca5a5' : '#94a3b8'}
                   anchorX="center"

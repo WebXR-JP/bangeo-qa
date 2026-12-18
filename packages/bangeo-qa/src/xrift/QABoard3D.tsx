@@ -410,7 +410,7 @@ export function QABoard3D({
                     anchorY="middle"
                     maxWidth={1.0}
                   >
-                    {`報告者: ${item.author.displayName}  |  ${QA_CATEGORY_LABELS[item.category]}  |  コメント ${item.comments.length}`}
+                    {`報告者: ${item.author.displayName}  |  コメント ${item.comments.length}`}
                   </Text>
                 </group>
               );
@@ -464,7 +464,7 @@ export function QABoard3D({
               >
                 {selectedItem.title.slice(0, 22)}
               </Text>
-              {/* 報告者名・カテゴリ */}
+              {/* 報告者名 */}
               <Text
                 position={[-0.53, 0.42, 0]}
                 fontSize={0.032}
@@ -473,7 +473,7 @@ export function QABoard3D({
                 anchorY="middle"
                 maxWidth={1.05}
               >
-                {`報告者: ${selectedItem.author.displayName}  |  ${QA_CATEGORY_LABELS[selectedItem.category]}`}
+                {`報告者: ${selectedItem.author.displayName}`}
               </Text>
 
               {/* 添付スクリーンショットプレビュー */}

@@ -56,8 +56,8 @@ export async function captureAnnotatedScreenshot(
   sourceCamera: THREE.Camera,
   options: CaptureAnnotatedScreenshotOptions = {},
 ): Promise<CaptureAnnotatedScreenshotResult> {
-  const width = options.width ?? 960;
-  const height = options.height ?? 540;
+  const width = options.width ?? 640;
+  const height = options.height ?? 360;
 
   // ソースカメラのワールド位置・向きを取得
   const camPos = new THREE.Vector3();
