@@ -86,19 +86,11 @@ export function QAViewfinderLens({
             vec2 sampleUv = centered * barrel * 0.5 + 0.5;
             vec3 texCol = texture2D(uMap, clamp(sampleUv, 0.002, 0.998)).rgb;
 
-            // 中央の極細照準リングと十字ティック
-            float targetRing = exp(-pow((r - 0.16) * 48.0, 2.0)) * 0.8;
-            float centerDot = smoothstep(0.028, 0.008, r) * 0.9;
-            float crossH = smoothstep(0.012, 0.003, abs(centered.y)) * smoothstep(0.07, 0.11, abs(centered.x)) * smoothstep(0.24, 0.2, abs(centered.x));
-            float crossV = smoothstep(0.012, 0.003, abs(centered.x)) * smoothstep(0.07, 0.11, abs(centered.y)) * smoothstep(0.24, 0.2, abs(centered.y));
-            float reticle = clamp(targetRing + centerDot + max(crossH, crossV) * 0.75, 0.0, 1.0);
-
             // ガラスレンズの縁ハイライトとわずかな左上反射
             float rim = smoothstep(0.86, 0.99, r) * 0.45;
             float spec = smoothstep(0.55, 0.15, length(centered - vec2(-0.38, 0.42))) * 0.08;
 
             vec3 col = texCol + vec3(spec) + uAccent * rim;
-            col = mix(col, mix(uAccent, vec3(1.0), 0.55), reticle);
             col = mix(col, vec3(1.0), clamp(uFlash, 0.0, 1.0));
 
             gl_FragColor = vec4(col, 0.98);

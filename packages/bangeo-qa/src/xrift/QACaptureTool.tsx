@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { Billboard, Text } from '@react-three/drei';
+import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import type { QAAttachment, SpatialAnnotation } from '../core/schema';
 import { useVoiceInput } from '../core/voice';
 import { useBangeoQA } from './BangeoQAProvider';
 import { captureAnnotatedScreenshot } from './capture';
 import { GlassButton, GlassField, GlassPlate, playTone } from './glass-ui';
-import { createHoloRingMaterial, createRoundedRectGeometry } from './glassVisuals';
+import { createRoundedRectGeometry } from './glassVisuals';
 import { LOUPE_FOV, QAViewfinderLens } from './QAViewfinderLens';
 import { QA_ICONS } from './qaIcons';
 
@@ -67,7 +67,6 @@ export function QACaptureTool({
   // GlassPlate に内接する角丸ダーク裏打ち（撮影バー & 送信モーダル）
   const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(0.64, 0.135, 0.04), []);
   const panelBackGeo = useMemo(() => createRoundedRectGeometry(0.92, 0.62, 0.1), []);
-  const reticleMat = useMemo(() => createHoloRingMaterial('#38bdf8'), []);
 
   useEffect(() => {
     return () => {
@@ -75,12 +74,6 @@ export function QACaptureTool({
       panelBackGeo.dispose();
     };
   }, [slimBarBackGeo, panelBackGeo]);
-
-  useEffect(() => {
-    return () => {
-      reticleMat.dispose();
-    };
-  }, [reticleMat]);
 
   const voice = useVoiceInput({
     lang: voiceLang,
@@ -115,10 +108,9 @@ export function QACaptureTool({
     };
   }, [pendingDraft?.capture?.previewDataUrl]);
 
-  // ピンモード中は玉の位置を照準点として同期し、フローティングUIを滑らかに追従させる
-  useFrame((state) => {
+  // ピンモード中は視線の先の座標を同期し、虫眼鏡ファインダーを真ん前へ追従させる
+  useFrame(() => {
     if (!isPinMode) return;
-    reticleMat.uniforms.uTime.value = state.clock.elapsedTime;
 
     const camPos = new THREE.Vector3();
     const camQuat = new THREE.Quaternion();
@@ -360,18 +352,7 @@ export function QACaptureTool({
 
   return (
     <group name="bangeo-qa-capture-tool">
-      {/* 撮影確定済みの仮ホログラフィックリング（常にカメラ向きで壁にめり込まない） */}
-      {pendingDraft && (
-        <Billboard position={pendingDraft.spatial.position} name="bangeo-qa-draft-pin">
-          <mesh material={reticleMat}>
-            <planeGeometry
-              args={[pendingDraft.spatial.radius * 2.2, pendingDraft.spatial.radius * 2.2]}
-            />
-          </mesh>
-        </Billboard>
-      )}
-
-      {/* GlassUI 操作UI: 照準中は虫眼鏡ライブファインダー、撮影後だけコンパクト送信カード */}
+      {/* GlassUI 操作UI: 虫眼鏡ライブファインダー / 撮影後送信モーダル */}
       <group ref={hudRef} name="bangeo-qa-hud">
         {!pendingDraft ? (
           <group>

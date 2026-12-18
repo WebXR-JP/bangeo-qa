@@ -8,8 +8,10 @@ export interface CaptureAnnotatedScreenshotOptions {
   height?: number;
   /** キャプチャ時の視野角（虫眼鏡ズームと一致させる場合に指定） */
   fov?: number;
-  /** 3D空間上の丸印情報（指定するとスクリーンショット上に丸印を合成描画） */
+  /** 3D空間上の丸印情報 */
   spatial?: SpatialAnnotation;
+  /** スクリーンショット画像に丸印・ラベルを焼き込むか（既定: false = ワールド本来の映像そのまま） */
+  drawMarker?: boolean;
   /** 丸印の近くに焼き込むキャプション（任意） */
   caption?: string;
   /** ファイル名（デフォルト: qa-capture-<timestamp>.png） */
@@ -137,9 +139,9 @@ export async function captureAnnotatedScreenshot(
   }
   ctx.putImageData(imageData, 0, 0);
 
-  // 3D丸印を2Dスクリーン座標へ投影し、赤い丸印を合成描画
+  // drawMarker=true のときのみ3D丸印を2Dスクリーン座標へ投影して合成描画
   const annotations2D: CircleAnnotation2D[] = [];
-  if (options.spatial) {
+  if (options.drawMarker && options.spatial) {
     const projected = new THREE.Vector3(...options.spatial.position).project(captureCamera);
     if (projected.z >= -1 && projected.z <= 1) {
       const nx = (projected.x + 1) * 0.5;
