@@ -1,7 +1,7 @@
 {
   "name": "@webxr-jp/bangeo-qa",
   "version": "0.1.0",
-  "description": "WebXR / XRift & Desktop QA Feedback / BBS SDK with schema versioning, 3D spatial circle annotations, auto-screenshot upload, and voice transcription",
+  "description": "In-world spatial feedback SDK for XRift / WebXR with live loupe viewfinder, voice transcription, GlassUI, and schema versioning",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -21,11 +21,6 @@
       "types": "./dist/xrift/index.d.ts",
       "import": "./dist/xrift/index.js",
       "require": "./dist/xrift/index.cjs"
-    },
-    "./desktop": {
-      "types": "./dist/desktop/index.d.ts",
-      "import": "./dist/desktop/index.js",
-      "require": "./dist/desktop/index.cjs"
     }
   },
   "files": [
@@ -72,7 +67,6 @@
     "webxr",
     "qa",
     "feedback",
-    "bbs",
     "react-three-fiber",
     "voice-input",
     "annotation"

@@ -14,26 +14,19 @@ import { GlassInteractProvider } from './glass-ui';
 import { QABoard3D } from './QABoard3D';
 import { QAMarkerList3D } from './QAMarker3D';
 import { QACaptureTool } from './QACaptureTool';
-import { QAToggleDock3D } from './QAToggleDock3D';
 import { QAOrb3D } from './QAOrb3D';
 import type { QAAuthor } from '../core/schema';
 
 export interface XRiftBangeoQAProviderProps {
   children: React.ReactNode;
-  /** World Storage のキー空間（デフォルト: 'bangeo-qa'） */
   namespace?: string;
-  /** ワールド作者が任意で指定するワールドバージョン */
   worldVersion?: string;
-  /** 初期状態で QA UI を開いておくか（デフォルト: false = 最初は閉じておく） */
   defaultEnabled?: boolean;
-  /** アップロードしたスクショ・音声に削除保護ロックを自動付与するか（デフォルト: true） */
   lockUploadedFiles?: boolean;
 }
 
 /**
- * XRift プラットフォームの公式フック群
- * (useWorldStorage / useSharedFile / useUsers / useInstanceEvent)
- * へ自動接続するプロバイダ
+ * XRift の公式フック群 (useWorldStorage / useSharedFile / useUsers / useInstanceEvent) へ自動接続するプロバイダ
  */
 export function XRiftBangeoQAProvider({
   children,
@@ -105,45 +98,29 @@ export function XRiftBangeoQAProvider({
 }
 
 export interface BangeoQAWorldWidgetProps {
-  /** QA の起動UIスタイル: 'orb'（押すとついてくるQAの玉・既定）または 'dock'（固定ガラススイッチ盤） */
-  launcher?: 'orb' | 'dock';
-  /** QAの玉（または固定時の3D BBSボード）の配置座標 */
+  /** オーブの初期配置座標 */
   position?: [number, number, number];
-  /** 3D BBS ボードの回転（ラジアン） */
-  rotation?: [number, number, number];
-  /** 3D BBS ボードのスケール */
-  scale?: number;
-  /** QAの玉の初期待機位置（省略時は position を使用） */
-  orbPosition?: [number, number, number];
-  /** launcher="dock" 時のスイッチ盤座標（省略時はボード手前に自動配置） */
-  togglePosition?: [number, number, number];
-  /** ON/OFF スイッチ盤の回転（省略時は rotation を使用） */
-  toggleRotation?: [number, number, number];
-  /** 初期状態で QA UI を開いておくか（デフォルト: false = 最初は玉/スイッチのみ表示） */
-  defaultEnabled?: boolean;
-  /** ボードのタイトル */
-  title?: string;
-  /** launcher="dock" 時のラベル */
-  toggleLabel?: string;
-  /** World Storage のキー空間（複数設置時は別名を指定） */
-  namespace?: string;
-  /** ワールドのバージョン文字列（QA報告に自動記録） */
+  /** ワールドのバージョン文字列 */
   worldVersion?: string;
-  /** 音声文字起こしの言語（デフォルト: 'ja-JP'） */
+  /** World Storage のキー空間 */
+  namespace?: string;
+  /** 音声認識の言語（既定: 'ja-JP'） */
   voiceLang?: string;
-  /** 文字起こしと同時に音声ファイルも録音・アップロードするか */
+  /** 文字起こしと同時に音声ファイルも保存するか */
   recordAudio?: boolean;
-  /** アップロードしたスクショ・音声を自動ロックするか */
+  /** 初期状態で展開しておくか（既定: false） */
+  defaultEnabled?: boolean;
+  /** アップロードしたファイルをロック保護するか */
   lockUploadedFiles?: boolean;
 }
 
 function XRiftBoardWithTeleport({
   position,
-  rotation,
-  scale,
-  title,
   voiceLang,
-}: Pick<BangeoQAWorldWidgetProps, 'position' | 'rotation' | 'scale' | 'title' | 'voiceLang'>) {
+}: {
+  position: [number, number, number];
+  voiceLang?: string;
+}) {
   const { teleport } = useTeleport();
 
   const handleTeleport = useCallback(
@@ -156,9 +133,6 @@ function XRiftBoardWithTeleport({
   return (
     <QABoard3D
       position={position}
-      rotation={rotation}
-      scale={scale}
-      title={title}
       voiceLang={voiceLang}
       onTeleportToSpatial={handleTeleport}
     />
@@ -166,42 +140,17 @@ function XRiftBoardWithTeleport({
 }
 
 /**
- * XRift ワールド作者が 1行で埋め込めるオールインワン QA SDK コンポーネント
- *
- * @example
- * ```tsx
- * import { BangeoQAWorldWidget } from '@webxr-jp/bangeo-qa/xrift';
- *
- * export function MyWorld() {
- *   return <BangeoQAWorldWidget position={[0, 1.8, -4]} worldVersion="1.0.0" />;
- * }
- * ```
+ * XRift ワールドに 1 行で導入できる空間フィードバックコンポーネント
  */
 export function BangeoQAWorldWidget({
-  launcher = 'orb',
   position = [0, 1.3, -2.5],
-  rotation = [0, 0, 0],
-  scale = 1,
-  orbPosition,
-  togglePosition,
-  toggleRotation,
-  defaultEnabled = false,
-  title = 'フィードバック',
-  toggleLabel = 'フィードバック',
-  namespace = 'bangeo-qa',
   worldVersion,
+  namespace = 'bangeo-qa',
   voiceLang = 'ja-JP',
   recordAudio = true,
+  defaultEnabled = false,
   lockUploadedFiles = true,
 }: BangeoQAWorldWidgetProps) {
-  const resolvedOrbPosition: [number, number, number] = orbPosition ?? position;
-  const resolvedTogglePosition: [number, number, number] = togglePosition ?? [
-    position[0],
-    Math.max(0.85, position[1] - 0.5),
-    position[2] + 0.15,
-  ];
-  const resolvedToggleRotation = toggleRotation ?? rotation;
-
   return (
     <XRiftBangeoQAProvider
       namespace={namespace}
@@ -209,25 +158,14 @@ export function BangeoQAWorldWidget({
       defaultEnabled={defaultEnabled}
       lockUploadedFiles={lockUploadedFiles}
     >
-      {launcher === 'orb' ? (
-        <QAOrb3D homePosition={resolvedOrbPosition} orbId={`${namespace}-orb`} />
-      ) : (
-        <QAToggleDock3D
-          position={resolvedTogglePosition}
-          rotation={resolvedToggleRotation}
-          dockId={`${namespace}-dock`}
-          label={toggleLabel}
-        />
-      )}
-      <XRiftBoardWithTeleport
-        position={position}
-        rotation={rotation}
-        scale={scale}
-        title={title}
-        voiceLang={voiceLang}
-      />
+      <QAOrb3D homePosition={position} orbId={`${namespace}-orb`} />
+      <XRiftBoardWithTeleport position={position} voiceLang={voiceLang} />
       <QAMarkerList3D />
-      <QACaptureTool voiceLang={voiceLang} recordAudio={recordAudio} toolId={`${namespace}-capture`} />
+      <QACaptureTool
+        voiceLang={voiceLang}
+        recordAudio={recordAudio}
+        toolId={`${namespace}-capture`}
+      />
     </XRiftBangeoQAProvider>
   );
 }

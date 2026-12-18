@@ -225,7 +225,7 @@ export function QAOrb3D({
   };
 
   return (
-    <group ref={rootRef} position={homePosition} name="bangeo-qa-orb">
+    <group ref={rootRef} position={homePosition} name="bangeo-qa-orb" visible={!isPinMode}>
       {/* 押せる螺旋丸風エネルギーオーブ */}
       <Interactable
         id={`${orbId}-sphere`}

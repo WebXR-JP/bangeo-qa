@@ -1,109 +1,58 @@
-# `@webxr-jp/bangeo-qa`
+# bangeo-qa
 
-**XRift (WebXR) ワールド内 & デスクトップWebサイト両対応のオープンQA・フィードバックBBS SDK**
+XRift ワールドの中に置いて使える、空間フィードバックツール。
 
-ワールドに訪れたユーザーが気づいた不具合・改善点を、**WebXRセッションを終了せずに「3D空間の丸印ピン + 自動スクリーンショット合成 + 音声文字起こし」** でその場から報告でき、オープンなBBS / フォーラムとして共有・返信・管理できるSDKです。
+WebXR セッションを終了せず、虫眼鏡ファインダーと音声入力でその場から報告できます。集まったフィードバックはワールド内に永続保存され、作者は Markdown としてそのままコピーできます。
 
-## 主な特徴
+`npm install` は不要です。XRift ワールドテンプレート標準の依存パッケージだけで動作します。
 
-- **3D UI に [WebXR-JP/interact-uikit](https://github.com/WebXR-JP/interact-uikit)（GlassUI, MIT）を採用**
-  - `GlassPlate`, `GlassButton`, `GlassSwitch`, `GlassStepper`, `GlassField` により、透明感のあるガラス製パネルと押し込みアニメーション・波紋・効果音・ハプティクス振動付きの高品質な操作感を実現
-  - XRift 本番環境では公式 `Interactable` / `TextInput` に自動接続し、非XRiftローカルデモ環境でもフォールバック動作に対応
-- **XRift 公式フックへ1行で自動連携** (`@xrift/world-components`)
-  - **`useWorldStorage().shared`**: ワールド単位のKV永続化（100KB/エントリ・256キー上限に収まるよう自動でバケット分割）
-  - **`useSharedFile()`**: 自動撮影した丸印付きスクリーンショットや録音音声をそのままアップロード＆ロック保護
-  - **`useInstanceEvent()`**: 同じインスタンス内の参加者全員へ新規投稿・返信をリアルタイム同期
-  - **`useUsers()` / `useTeleport()`**: 投稿者情報の自動取得＆報告された3D丸印の位置へワンクリック移動
-- **WebXRセッション中でも快適な報告UX（VRを切らない）**
-  - **3D空間丸印ピン**: 視線/レイの先に丸印リングを設置
-  - **オフスクリーン自動スクショ合成**: 専用 `WebGLRenderTarget` でVRセッションを切らずに撮影し、3D丸印を2D投影して赤い丸印付きPNGを自動生成＆アップロード
-  - **音声文字起こし（Web Speech API）＋任意音声録音（MediaRecorder）**: 文字入力が難しいVR内でも声だけで報告・返信
-- **スキーマバージョン管理 & 前方互換保護**
-  - すべての保存データに `schemaVersion` と `sdkVersion` を付与
-  - 旧バージョンからの段階的マイグレーションパイプライン (`SchemaRegistry`)
-  - 未知の新スキーマバージョンを検出した場合は閲覧専用モードへ自動フォールバックし、データ破壊を防止 (`FutureSchemaError`)
-- **作者向け Markdown コピー & JSON 出力**
-  - 3D一覧ボードからワンクリックでフィードバック一覧を Markdown としてクリップボードへコピー（GitHub Issue や AIエージェントへそのまま貼付可能）
-  - スキーマバージョン付き JSON エクスポート機能
+## 導入
 
----
-
-## XRift ワールドへの導入方法（最短1行）
+### Agent Skill で導入（おすすめ）
 
 ```bash
-npm install @webxr-jp/bangeo-qa
+npx skills add WebXR-JP/bangeo-qa
 ```
 
-XRift ワールドコンポーネント内に `<BangeoQAWorldWidget />` を配置するだけで導入完了です。
+導入後、AI コーディングエージェントに **「このワールドに bangeo-qa を入れて」** と伝えるだけで組み込めます。
+
+### 手動で導入（git clone）
+
+```bash
+git clone --depth 1 https://github.com/WebXR-JP/bangeo-qa.git
+```
+
+`packages/bangeo-qa/src` を自分の XRift ワールドの `src/components/bangeo-qa/` にコピーし、1 行配置します。
 
 ```tsx
-import { BangeoQAWorldWidget } from '@webxr-jp/bangeo-qa/xrift';
+import { BangeoQAWorldWidget } from './components/bangeo-qa/xrift';
 
 export function MyWorld() {
-  return (
-    <>
-      {/* 自分のワールドの3Dコンテンツ */}
-      {/* ワールド入口に光るガラスの「QAの玉」が浮かび、押すとプレイヤーについてきます */}
-      <BangeoQAWorldWidget
-        position={[0, 1.3, -2.5]}
-        worldVersion="1.0.0"
-        voiceLang="ja-JP"
-        recordAudio={true}
-      />
-    </>
-  );
+  return <BangeoQAWorldWidget position={[0, 1.3, -2.5]} worldVersion="1.0.0" />;
 }
 ```
 
-## デスクトップWebサイトへの埋め込み
+## 体験の流れ
 
-```tsx
-import { BangeoQAProvider, QABoard2D } from '@webxr-jp/bangeo-qa';
+1. **オーブを呼ぶ** — 入口に浮かぶオーブを押すと、プレイヤーのそばへついてきます。普段は UI もピンも非表示のため、ワールドの景観を邪魔しません。
+2. **虫眼鏡で撮って話す** — 報告を開くとリアルタイム拡大レンズが現れます。対象を映してそのまま撮影し、音声入力でコメントを添えて連続投稿できます。
+3. **Markdown で回収する** — 一覧パネルから座標・スクリーンショット・報告者名つきの Markdown をワンクリックでコピーできます。
 
-export function FeedbackPage() {
-  return (
-    <BangeoQAProvider namespace="my-world-qa" worldVersion="1.0.0">
-      <QABoard2D title="ワールド フィードバック BBS" feedLink="https://example.com/world" />
-    </BangeoQAProvider>
-  );
-}
-```
+## 設計
 
-## スキーマバージョン管理（将来のスキーマ変更への備え）
+- **XRift ネイティブ**: `useWorldStorage`・`useSharedFile`・`useInstanceEvent`・`useUsers`・`useTeleport` に自動接続
+- **スキーマバージョン管理**: すべての保存データにバージョンを付与し、段階的マイグレーションと未知バージョンからの書き込み保護を内蔵
+- **GlassUI**: 3D UI は [WebXR-JP/interact-uikit](https://github.com/WebXR-JP/interact-uikit)（MIT）を使用
 
-`packages/bangeo-qa/src/core/migration.ts` の `SchemaRegistry` により、将来のスキーマ拡張時も既存ワールドの永続データを壊さず移行できます。
-
-```ts
-import { SchemaRegistry } from '@webxr-jp/bangeo-qa/core';
-
-const registry = new SchemaRegistry(2);
-registry.register({
-  fromVersion: 1,
-  toVersion: 2,
-  description: 'priority フィールドを追加',
-  migrate: (data) => ({ ...data, priority: 'normal' }),
-});
-```
-
-## ローカル開発・デモの起動
+## ローカルデモ
 
 ```bash
-# 依存関係のインストール
+git clone https://github.com/WebXR-JP/bangeo-qa.git
+cd bangeo-qa
 npm install
-
-# SDK のビルド
-npm run build
-
-# ユニットテストの実行
-npm test
-
-# ローカルデモ（3D ワールドビュー & デスクトップ 2D BBS 切替）を起動
 npm run dev:demo
 ```
 
-## ディレクトリ構成
+## ライセンス
 
-- `packages/bangeo-qa/src/core/` — スキーマ定義・マイグレーション・バケット分割リポジトリ・クライアント・音声文字起こしフック
-- `packages/bangeo-qa/src/xrift/` — XRift アダプタ・WebXRオフスクリーン撮影・3D丸印マーカー・3D BBSボード・`<BangeoQAWorldWidget />`
-- `packages/bangeo-qa/src/desktop/` — デスクトップ2D BBS UI・画像上丸印アノテーションエディタ
-- `examples/demo/` — Vite + React Three Fiber ローカル検証用デモ
+MIT
