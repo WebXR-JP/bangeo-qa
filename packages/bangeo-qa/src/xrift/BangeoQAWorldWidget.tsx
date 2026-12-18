@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
+  Grabbable,
   Interactable,
   TextInput,
   useInstanceEvent,
@@ -77,7 +78,7 @@ export function XRiftBangeoQAProvider({
     [emitUpdated],
   );
 
-  const xriftBridge = useMemo(() => ({ Interactable, TextInput }), []);
+  const xriftBridge = useMemo(() => ({ Interactable, TextInput, Grabbable }), []);
 
   return (
     <GlassInteractProvider bridge={xriftBridge}>

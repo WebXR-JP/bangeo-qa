@@ -19,6 +19,14 @@ export interface QABoardPose {
   rotation: [number, number, number];
 }
 
+/**
+ * 掴んだ玉のトリガー / 1・2・3 キーで切り替える機能モード
+ * - 1: 虫眼鏡＆撮影
+ * - 2: 音声入力
+ * - 3: 一覧パネル
+ */
+export type QAToolMode = 1 | 2 | 3;
+
 export interface BangeoQAContextValue {
   client: BangeoQAClient;
   items: QAItem[];
@@ -27,10 +35,19 @@ export interface BangeoQAContextValue {
   readOnlyDueToFutureSchema: boolean;
   detectedMaxSchemaVersion: number;
   currentUser: QAAuthor;
-  /** QA UI（玉の追従・丸印ピン・ツール）の有効/無効状態 */
+  /** QA UI（玉を掴んでいる・ツール有効）の状態 */
   isQAEnabled: boolean;
   setIsQAEnabled: (enabled: boolean) => void;
-  /** 3D BBS ボードを展開中かどうか */
+  /** 現在選択中の機能モード (1: 撮影, 2: 音声, 3: 一覧) */
+  activeToolMode: QAToolMode;
+  setActiveToolMode: (mode: QAToolMode) => void;
+  /** Grabbable の onUseStart 等から虫眼鏡撮影を発火するトリガー */
+  captureTriggerTick: number;
+  triggerCapture: () => void;
+  /** Grabbable の onUseStart 等から音声入力をトグルするトリガー */
+  voiceTriggerTick: number;
+  triggerVoiceToggle: () => void;
+  /** 3D 一覧パネルを展開中かどうか */
   isBoardOpen: boolean;
   setIsBoardOpen: (open: boolean) => void;
   /** 目の前に呼び出された 3D BBS ボードの配置姿勢（未指定時は QABoard3D の既定位置） */
@@ -123,6 +140,9 @@ export function BangeoQAProvider({
   const [readOnlyDueToFutureSchema, setReadOnlyDueToFutureSchema] = useState(false);
   const [detectedMaxSchemaVersion, setDetectedMaxSchemaVersion] = useState(1);
   const [isQAEnabled, setIsQAEnabledState] = useState(defaultEnabled);
+  const [activeToolMode, setActiveToolMode] = useState<QAToolMode>(1);
+  const [captureTriggerTick, setCaptureTriggerTick] = useState(0);
+  const [voiceTriggerTick, setVoiceTriggerTick] = useState(0);
   const [isBoardOpen, setIsBoardOpen] = useState(defaultEnabled);
   const [boardPose, setBoardPose] = useState<QABoardPose | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -131,6 +151,14 @@ export function BangeoQAProvider({
   const [isPinMode, setIsPinMode] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<PendingPinDraft | null>(null);
   const [orbAimPosition, setOrbAimPosition] = useState<[number, number, number] | null>(null);
+
+  const triggerCapture = useCallback(() => {
+    setCaptureTriggerTick((t) => t + 1);
+  }, []);
+
+  const triggerVoiceToggle = useCallback(() => {
+    setVoiceTriggerTick((t) => t + 1);
+  }, []);
 
   const setIsQAEnabled = useCallback((enabled: boolean) => {
     setIsQAEnabledState(enabled);
@@ -272,6 +300,12 @@ export function BangeoQAProvider({
       currentUser,
       isQAEnabled,
       setIsQAEnabled,
+      activeToolMode,
+      setActiveToolMode,
+      captureTriggerTick,
+      triggerCapture,
+      voiceTriggerTick,
+      triggerVoiceToggle,
       isBoardOpen,
       setIsBoardOpen,
       boardPose,
@@ -306,6 +340,12 @@ export function BangeoQAProvider({
       currentUser,
       isQAEnabled,
       setIsQAEnabled,
+      activeToolMode,
+      setActiveToolMode,
+      captureTriggerTick,
+      triggerCapture,
+      voiceTriggerTick,
+      triggerVoiceToggle,
       isBoardOpen,
       setIsBoardOpen,
       boardPose,

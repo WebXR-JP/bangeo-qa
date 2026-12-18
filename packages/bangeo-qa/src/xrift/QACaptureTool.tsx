@@ -57,6 +57,8 @@ export function QACaptureTool({
     pendingDraft,
     setPendingDraft,
     orbAimPosition,
+    captureTriggerTick,
+    voiceTriggerTick,
     createItem,
     setSelectedItemId,
   } = useBangeoQA();
@@ -280,6 +282,29 @@ export function QACaptureTool({
     setIsPinMode(false);
     setStatusMessage('');
   }, [setIsPinMode, setPendingDraft, voice]);
+
+  // Grabbable の onUseStart（モード1: 撮影）からトリガーされたら即撮影
+  const prevCaptureTickRef = useRef(captureTriggerTick);
+  useEffect(() => {
+    if (captureTriggerTick !== prevCaptureTickRef.current) {
+      prevCaptureTickRef.current = captureTriggerTick;
+      if (isQAEnabled && isPinMode) {
+        void handlePlacePinAndCapture();
+      }
+    }
+  }, [captureTriggerTick, handlePlacePinAndCapture, isPinMode, isQAEnabled]);
+
+  // Grabbable の onUseStart（モード2: 音声）からトリガーされたら音声入力をトグル
+  const prevVoiceTickRef = useRef(voiceTriggerTick);
+  useEffect(() => {
+    if (voiceTriggerTick !== prevVoiceTickRef.current) {
+      prevVoiceTickRef.current = voiceTriggerTick;
+      if (isQAEnabled) {
+        if (voice.isListening) voice.stop();
+        else void voice.start();
+      }
+    }
+  }, [isQAEnabled, voice, voiceTriggerTick]);
 
   if (!isQAEnabled || !isPinMode) return null;
 
