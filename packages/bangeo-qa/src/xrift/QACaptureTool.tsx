@@ -6,7 +6,7 @@ import type { QAAttachment, SpatialAnnotation } from '../core/schema';
 import { useVoiceInput } from '../core/voice';
 import { useBangeoQA } from './BangeoQAProvider';
 import { captureAnnotatedScreenshot } from './capture';
-import { GlassButton, GlassField, GlassPlate, playTone } from './glass-ui';
+import { GlassButton, GlassField, GlassPlate, GlassSwitch, playTone } from './glass-ui';
 import { createRoundedRectGeometry } from './glassVisuals';
 import { LOUPE_FOV, QAViewfinderLens } from './QAViewfinderLens';
 import { QA_ICONS } from './qaIcons';
@@ -41,6 +41,8 @@ export function QACaptureTool({
     isQAEnabled,
     isPinMode,
     setIsPinMode,
+    showMarkers,
+    setShowMarkers,
     setIsBoardOpen,
     setBoardPose,
     setActiveToolMode,
@@ -65,7 +67,7 @@ export function QACaptureTool({
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // GlassPlate に内接する角丸ダーク裏打ち（撮影バー & 送信モーダル）
-  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(0.64, 0.135, 0.04), []);
+  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(0.86, 0.135, 0.04), []);
   const panelBackGeo = useMemo(() => createRoundedRectGeometry(0.92, 0.62, 0.1), []);
 
   useEffect(() => {
@@ -366,15 +368,15 @@ export function QACaptureTool({
               onCapture={handlePlacePinAndCapture}
             />
 
-            {/* レンズすぐ下の極薄1行操作バー（撮影 / 詳細 / 閉じる） */}
+            {/* レンズすぐ下の極薄1行操作バー（撮影 / 詳細 / ピン / 閉じる） */}
             <group position={[0, -0.255, 0.005]} scale={0.68}>
-              <GlassPlate width={0.68} height={0.165}>
+              <GlassPlate width={0.9} height={0.165}>
                 <mesh position={[0, 0, -0.01]} geometry={slimBarBackGeo}>
                   <meshBasicMaterial color="#09101d" transparent opacity={0.76} />
                 </mesh>
                 <GlassButton
                   id={`${toolId}-quick-shot`}
-                  position={[-0.19, 0, 0.014]}
+                  position={[-0.3, 0, 0.014]}
                   shape="pill"
                   size={0.078}
                   width={0.22}
@@ -387,7 +389,7 @@ export function QACaptureTool({
                 />
                 <GlassButton
                   id={`${toolId}-open-detail`}
-                  position={[0.04, 0, 0.014]}
+                  position={[-0.06, 0, 0.014]}
                   shape="pill"
                   size={0.072}
                   width={0.19}
@@ -397,9 +399,20 @@ export function QACaptureTool({
                   hint="詳細モーダルを開く"
                   onPress={handleOpenListInFront}
                 />
+                <GlassSwitch
+                  id={`${toolId}-pin-toggle`}
+                  position={[0.16, 0.012, 0.014]}
+                  size={0.056}
+                  on={showMarkers}
+                  tint="#38bdf8"
+                  label="ピン"
+                  labelWidth={0.12}
+                  hint="ピン表示の切替"
+                  onPress={() => setShowMarkers(!showMarkers)}
+                />
                 <GlassButton
                   id={`${toolId}-slim-close`}
-                  position={[0.24, 0, 0.014]}
+                  position={[0.35, 0, 0.014]}
                   shape="round"
                   size={0.068}
                   icon={QA_ICONS.close}
