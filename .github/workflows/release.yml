@@ -1,0 +1,30 @@
+name: Release bangeo-qa
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package bangeo-qa archive
+        run: |
+          mkdir -p release-staging/bangeo-qa
+          cp -r packages/bangeo-qa/src/* release-staging/bangeo-qa/
+          cp skills/bangeo-qa/SKILL.md release-staging/SKILL.md
+          cp README.md release-staging/README.md
+          cd release-staging
+          zip -r "../bangeo-qa-${GITHUB_REF_NAME}.zip" bangeo-qa SKILL.md README.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: bangeo-qa-${{ github.ref_name }}.zip
+          generate_release_notes: true
