@@ -8,6 +8,7 @@ import {
   type QAItem,
 } from '../core/schema';
 import { useBangeoQA } from './BangeoQAProvider';
+import { Interactable } from './glass-ui/interactBridge';
 import { createHoloRingMaterial } from './glassVisuals';
 
 export interface QAMarker3DProps {
@@ -48,53 +49,53 @@ export function QAMarker3D({ item, index, selected, onSelect }: QAMarker3DProps)
 
   return (
     <group position={spatial.position} name={`bangeo-qa-marker-${item.id}`}>
-      {/* 常にカメラを向くホログラフィック照準リング（壁にめり込まない） */}
+      {/* 常にカメラを向くホログラフィック照準リング（XRift Interactable 対応） */}
       <Billboard>
-        <mesh
-          ref={ringRef}
-          material={holoMat}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(item.id);
-          }}
+        <Interactable
+          id={`bangeo-qa-marker-ring-${item.id}`}
+          onInteract={() => onSelect(item.id)}
+          interactionText={`${item.author.displayName}: ${item.title.slice(0, 16)}`}
         >
-          <planeGeometry args={[radius * 2.2, radius * 2.2]} />
-        </mesh>
+          <mesh ref={ringRef} material={holoMat}>
+            <planeGeometry args={[radius * 2.2, radius * 2.2]} />
+          </mesh>
+        </Interactable>
       </Billboard>
 
-      {/* 常にカメラを向く番号＆タイトルバッジ */}
+      {/* 常にカメラを向く番号＆報告者バッジ（XRift Interactable 対応） */}
       <Billboard position={[0, radius + 0.12, 0]}>
-        <group
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(item.id);
-          }}
+        <Interactable
+          id={`bangeo-qa-marker-badge-${item.id}`}
+          onInteract={() => onSelect(item.id)}
+          interactionText={`${item.author.displayName}: ${item.title.slice(0, 16)}`}
         >
-          <mesh>
-            <planeGeometry args={[selected ? 1.0 : 0.42, 0.14]} />
-            <meshBasicMaterial
-              color={selected ? '#0f172a' : '#1e293b'}
-              transparent
-              opacity={0.86}
-            />
-          </mesh>
-          <mesh position={[selected ? -0.45 : -0.165, 0, 0.005]}>
-            <circleGeometry args={[0.026, 16]} />
-            <meshBasicMaterial color={statusColor} />
-          </mesh>
-          <Text
-            position={[selected ? 0.03 : 0.025, 0, 0.01]}
-            fontSize={0.044}
-            color="#f8fafc"
-            anchorX="center"
-            anchorY="middle"
-            maxWidth={selected ? 0.84 : 0.32}
-          >
-            {selected
-              ? `${item.author.displayName}: ${item.title.slice(0, 14)}`
-              : `#${index + 1} ${item.author.displayName.slice(0, 6)}`}
-          </Text>
-        </group>
+          <group>
+            <mesh>
+              <planeGeometry args={[selected ? 1.0 : 0.42, 0.14]} />
+              <meshBasicMaterial
+                color={selected ? '#0f172a' : '#1e293b'}
+                transparent
+                opacity={0.86}
+              />
+            </mesh>
+            <mesh position={[selected ? -0.45 : -0.165, 0, 0.005]}>
+              <circleGeometry args={[0.026, 16]} />
+              <meshBasicMaterial color={statusColor} />
+            </mesh>
+            <Text
+              position={[selected ? 0.03 : 0.025, 0, 0.01]}
+              fontSize={0.044}
+              color="#f8fafc"
+              anchorX="center"
+              anchorY="middle"
+              maxWidth={selected ? 0.84 : 0.32}
+            >
+              {selected
+                ? `${item.author.displayName}: ${item.title.slice(0, 14)}`
+                : `#${index + 1} ${item.author.displayName.slice(0, 6)}`}
+            </Text>
+          </group>
+        </Interactable>
       </Billboard>
     </group>
   );

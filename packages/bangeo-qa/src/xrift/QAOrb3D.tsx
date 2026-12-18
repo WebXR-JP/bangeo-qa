@@ -235,6 +235,12 @@ export function QAOrb3D({
       >
         {/* 待機時のみ入口に虫眼鏡オブジェクトを表示（掴んでいる間はサイドを完全に消して真ん前のUIに集約） */}
         <group ref={loupeModelRef} visible={!isQAEnabled}>
+          {/* XRift GrabSystem のレイキャストで掴みやすくするための透明ヒットボリューム */}
+          <mesh>
+            <sphereGeometry args={[radius * 1.4, 16, 16]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+
           {/* ガラスレンズ本体 */}
           <mesh>
             <circleGeometry args={[radius, 40]} />
