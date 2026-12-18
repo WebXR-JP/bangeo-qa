@@ -12,7 +12,7 @@ import {
 import { useVoiceInput } from '../core/voice';
 import { useBangeoQA } from './BangeoQAProvider';
 import { captureAnnotatedScreenshot } from './capture';
-import { GlassButton, GlassField, GlassPlate } from './glass-ui';
+import { GlassButton, GlassField, GlassPlate, playTone } from './glass-ui';
 import { createHoloRingMaterial, createRoundedRectGeometry } from './glassVisuals';
 import { LOUPE_FOV, QAViewfinderLens } from './QAViewfinderLens';
 import { QA_ICONS } from './qaIcons';
@@ -32,20 +32,21 @@ export interface QACaptureToolProps {
   recordAudio?: boolean;
   /** 丸印リングのデフォルト半径（メートル） */
   defaultRadius?: number;
+  /** 撮影ボタンを押してからのカウントダウン秒数（VRの手ブレ防止・既定: 3秒） */
+  countdownSeconds?: number;
   /** XRift Interactable ID のプレフィックス */
   toolId?: string;
 }
 
 /**
  * WebXR-JP/interact-uikit (GlassUI) ベースの
- * 「視線/レイで丸印設置 → 自動スクショ合成 → 音声文字起こし / GlassField修正 → 即投稿」ツール
- *
- * VRセッションを終了させずに完結するガラス製フローティングコンソールとして動作します。
+ * 「真ん前の虫眼鏡ファインダー → カウントダウン撮影 → 音声文字起こし → 連続投稿」ツール
  */
 export function QACaptureTool({
   voiceLang = 'ja-JP',
   recordAudio = true,
   defaultRadius = 0.17,
+  countdownSeconds = 3,
   toolId = 'bangeo-qa-capture',
 }: QACaptureToolProps) {
   const { gl, scene, camera } = useThree();
@@ -68,12 +69,16 @@ export function QACaptureTool({
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [previewTexture, setPreviewTexture] = useState<THREE.Texture | null>(null);
+  const [timerSec, setTimerSec] = useState<number>(countdownSeconds);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const [flash, setFlash] = useState<number>(0);
 
   const hudRef = useRef<THREE.Group>(null);
   const aimPointRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 1.5, -2.5));
+  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // GlassPlate に内接する角丸ダーク裏打ち & 統一シアン色のホログラフィックリング
-  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(0.68, 0.135, 0.04), []);
+  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(0.86, 0.135, 0.04), []);
   const panelBackGeo = useMemo(() => createRoundedRectGeometry(0.94, 0.72, 0.11), []);
   const reticleMat = useMemo(() => createHoloRingMaterial('#38bdf8'), []);
 
@@ -142,28 +147,40 @@ export function QACaptureTool({
       }
     }
 
-    // フローティングUIを視界の下寄り（虫眼鏡ファインダー）または右下（撮影後カード）へ滑らかに追従
+    // 虫眼鏡ファインダーも撮影後カードもプレイヤーの真ん前（視界正面）へ滑らかに追従
     if (hudRef.current) {
-      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camQuat);
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camQuat);
       const targetPos = pendingDraft
         ? camPos
             .clone()
-            .add(forward.clone().multiplyScalar(1.25))
-            .add(right.multiplyScalar(0.36))
-            .add(up.multiplyScalar(-0.16))
+            .add(forward.clone().multiplyScalar(1.12))
+            .add(up.multiplyScalar(-0.06))
         : camPos
             .clone()
-            .add(forward.clone().multiplyScalar(1.08))
-            .add(right.multiplyScalar(0.24))
-            .add(up.multiplyScalar(-0.14));
-      hudRef.current.position.lerp(targetPos, 0.16);
+            .add(forward.clone().multiplyScalar(1.05))
+            .add(up.multiplyScalar(-0.02));
+      hudRef.current.position.lerp(targetPos, 0.18);
       hudRef.current.lookAt(camPos);
     }
   });
 
-  // ① 玉が見えているその位置で自動スクリーンショット撮影
-  const handlePlacePinAndCapture = useCallback(async () => {
+  const clearCountdown = useCallback(() => {
+    if (countdownTimerRef.current) {
+      clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
+    setCountdown(null);
+  }, []);
+
+  useEffect(() => () => clearCountdown(), [clearCountdown]);
+
+  // ① 玉が見えているその位置で自動スクリーンショット撮影（即時実行）
+  const executeCaptureNow = useCallback(async () => {
+    clearCountdown();
+    setFlash(1);
+    playTone('on');
+    setTimeout(() => setFlash(0), 180);
+
     setStatusMessage('撮影中...');
     const p = aimPointRef.current;
     const spatial: SpatialAnnotation = {
@@ -185,7 +202,7 @@ export function QACaptureTool({
       spatial.cameraLookAt = capture.cameraLookAt;
 
       setPendingDraft({ spatial, capture });
-      setStatusMessage('撮影完了！マイクボタンで話すか入力欄で補足してください');
+      setStatusMessage('撮影完了！音声またはコメントで補足してください');
     } catch (err) {
       if (hudRef.current) hudRef.current.visible = true;
       setPendingDraft({ spatial });
@@ -193,7 +210,39 @@ export function QACaptureTool({
         err instanceof Error ? `撮影スキップ: ${err.message}` : '丸印のみ設置しました',
       );
     }
-  }, [camera, category, defaultRadius, gl, scene, setPendingDraft]);
+  }, [camera, category, clearCountdown, defaultRadius, gl, scene, setPendingDraft]);
+
+  // タイマー設定に応じてカウントダウン（3 → 2 → 1 → 撮影）または即時撮影を実行
+  const handlePlacePinAndCapture = useCallback(() => {
+    // カウントダウン中にもう一度押した場合はキャンセル
+    if (countdownTimerRef.current) {
+      clearCountdown();
+      playTone('off');
+      setStatusMessage('カウントダウンをキャンセルしました');
+      return;
+    }
+
+    if (timerSec <= 0) {
+      void executeCaptureNow();
+      return;
+    }
+
+    let remaining = timerSec;
+    setCountdown(remaining);
+    setStatusMessage(`${remaining} 秒後に撮影します...`);
+    playTone('on');
+
+    countdownTimerRef.current = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        void executeCaptureNow();
+      } else {
+        setCountdown(remaining);
+        setStatusMessage(`${remaining} 秒後に撮影します...`);
+        playTone('on');
+      }
+    }, 1000);
+  }, [clearCountdown, executeCaptureNow, timerSec]);
 
   // ③ スクリーンショット＋音声（文字起こし＋録音ファイル）をアップロードしてBBSに投稿
   const handleSubmitReport = useCallback(async () => {
@@ -276,12 +325,13 @@ export function QACaptureTool({
   ]);
 
   const handleCancel = useCallback(() => {
+    clearCountdown();
     voice.reset();
     setNoteText('');
     setPendingDraft(null);
     setIsPinMode(false);
     setStatusMessage('');
-  }, [setIsPinMode, setPendingDraft, voice]);
+  }, [clearCountdown, setIsPinMode, setPendingDraft, voice]);
 
   // Grabbable の onUseStart（モード1: 撮影）からトリガーされたら即撮影
   const prevCaptureTickRef = useRef(captureTriggerTick);
@@ -325,38 +375,53 @@ export function QACaptureTool({
       <group ref={hudRef} name="bangeo-qa-hud">
         {!pendingDraft ? (
           <group>
-            {/* 虫眼鏡ライブファインダー（今見ている先の映像がリアルタイム拡大表示・押すと即撮影） */}
+            {/* 虫眼鏡ライブファインダー（真ん前に表示・カウントダウン＆シャッターフラッシュ対応） */}
             <QAViewfinderLens
               id={`${toolId}-loupe`}
-              radius={0.145}
+              radius={0.16}
               fov={LOUPE_FOV}
-              onCapture={() => void handlePlacePinAndCapture()}
+              countdown={countdown}
+              flash={flash}
+              onCapture={handlePlacePinAndCapture}
             />
 
             {/* レンズすぐ下の極薄1行操作バー */}
-            <group position={[0, -0.235, 0.005]} scale={0.68}>
-              <GlassPlate width={0.72} height={0.165}>
+            <group position={[0, -0.255, 0.005]} scale={0.68}>
+              <GlassPlate width={0.9} height={0.165}>
                 <mesh position={[0, 0, -0.01]} geometry={slimBarBackGeo}>
                   <meshBasicMaterial color="#09101d" transparent opacity={0.76} />
                 </mesh>
                 <GlassButton
                   id={`${toolId}-quick-shot`}
-                  position={[-0.21, 0, 0.014]}
+                  position={[-0.29, 0, 0.014]}
                   shape="pill"
                   size={0.078}
                   width={0.22}
                   icon={QA_ICONS.target}
-                  label="撮影"
-                  tint="#ff5c7a"
-                  hint="虫眼鏡に映っている場所を撮影"
-                  onPress={() => void handlePlacePinAndCapture()}
+                  label={countdown !== null ? '中止' : '撮影'}
+                  on={countdown !== null}
+                  tint={countdown !== null ? '#f59e0b' : '#ff5c7a'}
+                  hint={countdown !== null ? 'カウントダウン中止' : '撮影'}
+                  onPress={handlePlacePinAndCapture}
+                />
+                <GlassButton
+                  id={`${toolId}-timer-toggle`}
+                  position={[-0.06, 0, 0.014]}
+                  shape="pill"
+                  size={0.072}
+                  width={0.17}
+                  label={timerSec > 0 ? `${timerSec}秒` : '即時'}
+                  on={timerSec > 0}
+                  tint="#38bdf8"
+                  hint="撮影タイマー切替 (3秒 / 即時)"
+                  onPress={() => setTimerSec((s) => (s > 0 ? 0 : countdownSeconds))}
                 />
                 <GlassButton
                   id={`${toolId}-cycle-cat`}
-                  position={[0.04, 0, 0.014]}
+                  position={[0.15, 0, 0.014]}
                   shape="pill"
                   size={0.072}
-                  width={0.2}
+                  width={0.19}
                   label={
                     QUICK_CATEGORIES.find((c) => c.key === category)?.shortLabel ?? '不具合'
                   }
@@ -371,7 +436,7 @@ export function QACaptureTool({
                 />
                 <GlassButton
                   id={`${toolId}-slim-close`}
-                  position={[0.25, 0, 0.014]}
+                  position={[0.35, 0, 0.014]}
                   shape="round"
                   size={0.064}
                   icon={QA_ICONS.close}

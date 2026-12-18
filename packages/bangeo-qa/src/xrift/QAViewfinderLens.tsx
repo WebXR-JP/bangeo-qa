@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { Text } from '@react-three/drei';
 import * as THREE from 'three';
 import { Interactable } from './glass-ui/interactBridge';
 
@@ -7,24 +8,30 @@ export const LOUPE_FOV = 38;
 
 export interface QAViewfinderLensProps {
   id?: string;
-  /** レンズの半径（メートル、デフォルト: 0.145） */
+  /** レンズの半径（メートル、デフォルト: 0.16） */
   radius?: number;
   /** 虫眼鏡のズーム視野角（小さいほど拡大、デフォルト: 38） */
   fov?: number;
-  /** レンズ自体を押したときに撮影を実行するコールバック */
+  /** カウントダウン残り秒数（3, 2, 1 など。null なら待機中） */
+  countdown?: number | null;
+  /** 撮影直後のシャッターフラッシュ強度 (0..1) */
+  flash?: number;
+  /** レンズ自体を押したときに撮影（またはカウントダウン開始/キャンセル）を実行 */
   onCapture: () => void;
 }
 
 /**
  * 虫眼鏡（ルーペ）型のリアルタイム・ライブファインダー
  *
- * 今見ている先のワールド映像をリアルタイムで少し拡大表示（虫眼鏡効果）し、
- * 実際にスクリーンショットとして撮れる対象をそのまま確認しながら撮影できます。
+ * プレイヤーの真ん前に浮かび、今見ている先のワールド映像を本来の色味でリアルタイム拡大表示します。
+ * カウントダウン撮影中は中央に残り秒数（3 → 2 → 1）を表示し、撮影の瞬間にシャッターフラッシュします。
  */
 export function QAViewfinderLens({
   id = 'bangeo-qa-loupe-lens',
-  radius = 0.145,
+  radius = 0.16,
   fov = LOUPE_FOV,
+  countdown = null,
+  flash = 0,
   onCapture,
 }: QAViewfinderLensProps) {
   const { gl, scene, camera } = useThree();
@@ -45,7 +52,7 @@ export function QAViewfinderLens({
   const camPos = useMemo(() => new THREE.Vector3(), []);
   const camQuat = useMemo(() => new THREE.Quaternion(), []);
 
-  // 虫眼鏡レンズ用シェーダー（ライブ映像 + わずかな凸レンズ拡大 + 中央照準 + ガラス縁光）
+  // 虫眼鏡レンズ用シェーダー（ライブ映像 + 凸レンズ拡大 + 中央照準 + シャッターフラッシュ + トーンマッピング/sRGB）
   const lensMaterial = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -54,6 +61,7 @@ export function QAViewfinderLens({
         uniforms: {
           uMap: { value: renderTarget.texture },
           uAccent: { value: new THREE.Color('#38bdf8') },
+          uFlash: { value: 0 },
         },
         vertexShader: /* glsl */ `
           varying vec2 vUv;
@@ -65,6 +73,7 @@ export function QAViewfinderLens({
         fragmentShader: /* glsl */ `
           uniform sampler2D uMap;
           uniform vec3 uAccent;
+          uniform float uFlash;
           varying vec2 vUv;
 
           void main() {
@@ -90,6 +99,7 @@ export function QAViewfinderLens({
 
             vec3 col = texCol + vec3(spec) + uAccent * rim;
             col = mix(col, mix(uAccent, vec3(1.0), 0.55), reticle);
+            col = mix(col, vec3(1.0), clamp(uFlash, 0.0, 1.0));
 
             gl_FragColor = vec4(col, 0.98);
             #include <tonemapping_fragment>
@@ -99,6 +109,14 @@ export function QAViewfinderLens({
       }),
     [renderTarget],
   );
+
+  useEffect(() => {
+    lensMaterial.uniforms.uAccent.value.set(countdown !== null ? '#f59e0b' : '#38bdf8');
+  }, [countdown, lensMaterial]);
+
+  useEffect(() => {
+    lensMaterial.uniforms.uFlash.value = flash;
+  }, [flash, lensMaterial]);
 
   useEffect(() => {
     return () => {
@@ -145,22 +163,43 @@ export function QAViewfinderLens({
     }
   });
 
+  const rimColor = countdown !== null ? '#fbbf24' : '#38bdf8';
+
   return (
     <group name="bangeo-qa-viewfinder-lens">
-      {/* 押すと即撮影できるライブ虫眼鏡レンズ */}
-      <Interactable id={id} onInteract={onCapture} interactionText="ここを撮影">
+      {/* 押すと撮影（カウントダウン開始/キャンセル）できるライブ虫眼鏡レンズ */}
+      <Interactable
+        id={id}
+        onInteract={onCapture}
+        interactionText={countdown !== null ? 'カウントダウンをキャンセル' : '撮影する'}
+      >
         <mesh material={lensMaterial}>
           <circleGeometry args={[radius, 48]} />
         </mesh>
       </Interactable>
 
+      {/* カウントダウン数字オーバーレイ */}
+      {countdown !== null && (
+        <Text
+          position={[0, 0, 0.012]}
+          fontSize={radius * 0.78}
+          color="#ffffff"
+          anchorX="center"
+          anchorY="middle"
+          outlineWidth={0.008}
+          outlineColor="#0f172a"
+        >
+          {String(countdown)}
+        </Text>
+      )}
+
       {/* 外周の洗練されたガラス・メタリックリム */}
       <mesh>
         <torusGeometry args={[radius + 0.006, 0.008, 16, 64]} />
         <meshStandardMaterial
-          color="#bae6fd"
-          emissive="#38bdf8"
-          emissiveIntensity={0.65}
+          color={countdown !== null ? '#fde68a' : '#bae6fd'}
+          emissive={rimColor}
+          emissiveIntensity={countdown !== null ? 1.2 : 0.65}
           roughness={0.18}
           metalness={0.65}
         />
