@@ -9,7 +9,7 @@ XRift ワールドへ、WebXR セッションを中断せずに使える空間�
 
 ## 前提条件
 
-XRift ワールドテンプレート（`xrift create world`）標準のパッケージのみで動作します。`npm install` は不要です。
+XRift ワールドテンプレート（`xrift create world`）標準のパッケージのみで動作します。
 
 - `react` (>= 18), `three` (>= 0.170), `@react-three/fiber`, `@react-three/drei`, `@xrift/world-components` (>= 0.70)
 
