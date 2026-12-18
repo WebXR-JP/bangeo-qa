@@ -444,25 +444,25 @@ export function QACaptureTool({
                   }}
                 />
                 <GlassButton
-                  id={`${toolId}-open-list`}
+                  id={`${toolId}-open-detail`}
                   position={[0.16, 0, 0.014]}
                   shape="pill"
                   size={0.072}
                   width={0.19}
                   icon={QA_ICONS.check}
-                  label="一覧"
+                  label="詳細"
                   tint="#34d399"
-                  hint="フィードバック一覧を開く"
+                  hint="詳細モーダルを開く"
                   onPress={handleOpenListInFront}
                 />
                 <GlassButton
                   id={`${toolId}-slim-close`}
                   position={[0.35, 0, 0.014]}
                   shape="round"
-                  size={0.064}
+                  size={0.068}
                   icon={QA_ICONS.close}
                   tint="#94a3b8"
-                  hint="終了"
+                  hint="閉じる"
                   onPress={handleCancel}
                 />
               </GlassPlate>
@@ -486,15 +486,15 @@ export function QACaptureTool({
                 <meshBasicMaterial color="#09101d" transparent opacity={0.84} />
               </mesh>
 
-              {/* 閉じるボタン */}
+              {/* 送信モーダルを閉じるボタン（Interactable） */}
               <GlassButton
                 id={`${toolId}-close`}
                 position={[0.39, 0.29, 0.016]}
                 shape="round"
-                size={0.06}
+                size={0.068}
                 icon={QA_ICONS.close}
                 tint="#94a3b8"
-                hint="キャンセル"
+                hint="閉じる"
                 onPress={() => {
                   voice.reset();
                   setNoteText('');

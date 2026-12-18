@@ -58,6 +58,7 @@ export function QABoard3D({
     detectedMaxSchemaVersion,
     isQAEnabled,
     isBoardOpen,
+    setIsBoardOpen,
     boardPose,
     selectedItemId,
     setSelectedItemId,
@@ -65,6 +66,7 @@ export function QABoard3D({
     setShowMarkers,
     isPinMode,
     setIsPinMode,
+    setActiveToolMode,
     refresh,
     addComment,
     updateStatus,
@@ -204,11 +206,11 @@ export function QABoard3D({
           <meshBasicMaterial color="#09101d" transparent opacity={0.86} />
         </mesh>
 
-        {/* ヘッダー領域（角丸セーフエリア内 X: -1.18 .. +1.14） */}
+        {/* ヘッダー領域（角丸セーフエリア内 X: -1.18 .. +1.18） */}
         <group position={[0, 0.69, 0.025]}>
           <Text
             position={[-1.18, 0, 0]}
-            fontSize={0.078}
+            fontSize={0.076}
             color="#f8fafc"
             anchorX="left"
             anchorY="middle"
@@ -216,29 +218,33 @@ export function QABoard3D({
             {`${title} (${filteredItems.length})`}
           </Text>
 
-          {/* 新規フィードバック報告ボタン */}
+          {/* 新規フィードバック撮影へ戻るボタン */}
           <GlassButton
             id={`${boardId}-pin-mode`}
-            position={[-0.04, 0, 0.01]}
+            position={[-0.14, 0, 0.01]}
             shape="pill"
-            size={0.092}
-            width={0.34}
+            size={0.09}
+            width={0.32}
             icon={QA_ICONS.target}
-            label="報告"
+            label="撮影"
             on={isPinMode}
             tint="#ff5c7a"
-            hint="フィードバックを報告"
+            hint="撮影画面へ戻る"
             enabled={!readOnlyDueToFutureSchema}
-            onPress={() => setIsPinMode(!isPinMode)}
+            onPress={() => {
+              setIsBoardOpen(false);
+              setActiveToolMode(1);
+              setIsPinMode(true);
+            }}
           />
 
           {/* 作者向け Markdown コピーボタン */}
           <GlassButton
             id={`${boardId}-copy-md`}
-            position={[0.38, 0, 0.01]}
+            position={[0.26, 0, 0.01]}
             shape="pill"
-            size={0.092}
-            width={0.4}
+            size={0.09}
+            width={0.38}
             icon={QA_ICONS.send}
             label={copiedMd ? 'コピー済' : 'MDコピー'}
             on={copiedMd}
@@ -258,12 +264,12 @@ export function QABoard3D({
           {/* 全ピン表示 ON/OFF スイッチ（既定OFF） */}
           <GlassSwitch
             id={`${boardId}-markers-switch`}
-            position={[0.82, 0.02, 0.01]}
-            size={0.06}
+            position={[0.66, 0.02, 0.01]}
+            size={0.058}
             on={showMarkers}
             tint="#38bdf8"
             label="全ピン"
-            labelWidth={0.14}
+            labelWidth={0.13}
             hint="過去のピンをすべて表示"
             onPress={() => setShowMarkers(!showMarkers)}
           />
@@ -271,13 +277,29 @@ export function QABoard3D({
           {/* 更新ボタン */}
           <GlassButton
             id={`${boardId}-refresh`}
-            position={[1.1, 0, 0.01]}
+            position={[0.93, 0, 0.01]}
             shape="round"
-            size={0.085}
+            size={0.08}
             icon={QA_ICONS.refresh}
             tint="#7fc4ff"
             hint="更新"
             onPress={() => void refresh()}
+          />
+
+          {/* モーダルを閉じるボタン（Interactable） */}
+          <GlassButton
+            id={`${boardId}-close-modal`}
+            position={[1.12, 0, 0.01]}
+            shape="round"
+            size={0.08}
+            icon={QA_ICONS.close}
+            tint="#94a3b8"
+            hint="モーダルを閉じる"
+            onPress={() => {
+              setIsBoardOpen(false);
+              setActiveToolMode(1);
+              setIsPinMode(true);
+            }}
           />
         </group>
 
