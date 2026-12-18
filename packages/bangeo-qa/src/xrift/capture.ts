@@ -25,6 +25,24 @@ export interface CaptureAnnotatedScreenshotResult {
 }
 
 /**
+ * Linear (0..255) -> sRGB (0..255) 変換用ルックアップテーブル
+ * WebGLRenderTarget から readRenderTargetPixels で読み出したピクセルは Linear のため、
+ * 2D Canvas (sRGB) へ転送する前に変換することでワールド本来の色味・明るさを再現します。
+ */
+const LINEAR_TO_SRGB_LUT = (() => {
+  const lut = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const linear = i / 255;
+    const srgb =
+      linear <= 0.0031308
+        ? linear * 12.92
+        : 1.055 * Math.pow(linear, 1 / 2.4) - 0.055;
+    lut[i] = Math.max(0, Math.min(255, Math.round(srgb * 255)));
+  }
+  return lut;
+})();
+
+/**
  * WebXRセッション中・デスクトップ両対応のオフスクリーン・スクリーンショット撮影ユーティリティ
  *
  * WebXR中は gl.domElement の直接読み取りが空になる/ステレオ歪みになるケースがあるため、
@@ -105,11 +123,17 @@ export async function captureAnnotatedScreenshot(
   }
 
   const imageData = ctx.createImageData(width, height);
+  const dstData = imageData.data;
   const rowStride = width * 4;
   for (let y = 0; y < height; y++) {
     const srcOffset = (height - 1 - y) * rowStride;
     const dstOffset = y * rowStride;
-    imageData.data.set(pixelBuffer.subarray(srcOffset, srcOffset + rowStride), dstOffset);
+    for (let x = 0; x < rowStride; x += 4) {
+      dstData[dstOffset + x] = LINEAR_TO_SRGB_LUT[pixelBuffer[srcOffset + x]];
+      dstData[dstOffset + x + 1] = LINEAR_TO_SRGB_LUT[pixelBuffer[srcOffset + x + 1]];
+      dstData[dstOffset + x + 2] = LINEAR_TO_SRGB_LUT[pixelBuffer[srcOffset + x + 2]];
+      dstData[dstOffset + x + 3] = pixelBuffer[srcOffset + x + 3];
+    }
   }
   ctx.putImageData(imageData, 0, 0);
 
