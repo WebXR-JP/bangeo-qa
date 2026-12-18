@@ -1,0 +1,17 @@
+{
+  "name": "bangeo-qa-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "examples/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@webxr-jp/bangeo-qa",
+    "test": "npm run test --workspace=@webxr-jp/bangeo-qa",
+    "typecheck": "npm run typecheck --workspace=@webxr-jp/bangeo-qa && npm run typecheck --workspace=bangeo-qa-demo",
+    "dev:demo": "npm run dev --workspace=bangeo-qa-demo"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
