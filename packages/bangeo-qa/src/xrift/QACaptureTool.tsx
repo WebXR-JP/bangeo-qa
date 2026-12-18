@@ -72,7 +72,6 @@ export function QACaptureTool({
   const [submitting, setSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [previewTexture, setPreviewTexture] = useState<THREE.Texture | null>(null);
-  const [timerSec, setTimerSec] = useState<number>(countdownSeconds);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [flash, setFlash] = useState<number>(0);
 
@@ -81,7 +80,7 @@ export function QACaptureTool({
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // GlassPlate に内接する角丸ダーク裏打ち & 統一シアン色のホログラフィックリング
-  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(1.04, 0.135, 0.04), []);
+  const slimBarBackGeo = useMemo(() => createRoundedRectGeometry(0.86, 0.135, 0.04), []);
   const panelBackGeo = useMemo(() => createRoundedRectGeometry(0.94, 0.72, 0.11), []);
   const reticleMat = useMemo(() => createHoloRingMaterial('#38bdf8'), []);
 
@@ -225,12 +224,12 @@ export function QACaptureTool({
       return;
     }
 
-    if (timerSec <= 0) {
+    if (countdownSeconds <= 0) {
       void executeCaptureNow();
       return;
     }
 
-    let remaining = timerSec;
+    let remaining = countdownSeconds;
     setCountdown(remaining);
     setStatusMessage(`${remaining} 秒後に撮影します...`);
     playTone('on');
@@ -245,7 +244,7 @@ export function QACaptureTool({
         playTone('on');
       }
     }, 1000);
-  }, [clearCountdown, executeCaptureNow, timerSec]);
+  }, [clearCountdown, countdownSeconds, executeCaptureNow]);
 
   // ③ スクリーンショット＋音声（文字起こし＋録音ファイル）をアップロードしてBBSに投稿
   const handleSubmitReport = useCallback(async () => {
@@ -409,13 +408,13 @@ export function QACaptureTool({
 
             {/* レンズすぐ下の極薄1行操作バー（全操作を真ん前に集約） */}
             <group position={[0, -0.255, 0.005]} scale={0.68}>
-              <GlassPlate width={1.08} height={0.165}>
+              <GlassPlate width={0.9} height={0.165}>
                 <mesh position={[0, 0, -0.01]} geometry={slimBarBackGeo}>
                   <meshBasicMaterial color="#09101d" transparent opacity={0.76} />
                 </mesh>
                 <GlassButton
                   id={`${toolId}-quick-shot`}
-                  position={[-0.38, 0, 0.014]}
+                  position={[-0.29, 0, 0.014]}
                   shape="pill"
                   size={0.078}
                   width={0.22}
@@ -423,27 +422,15 @@ export function QACaptureTool({
                   label={countdown !== null ? '中止' : '撮影'}
                   on={countdown !== null}
                   tint={countdown !== null ? '#f59e0b' : '#ff5c7a'}
-                  hint={countdown !== null ? 'カウントダウン中止' : '撮影'}
+                  hint={countdown !== null ? 'カウントダウン中止' : '3秒後に撮影'}
                   onPress={handlePlacePinAndCapture}
                 />
                 <GlassButton
-                  id={`${toolId}-timer-toggle`}
-                  position={[-0.16, 0, 0.014]}
-                  shape="pill"
-                  size={0.072}
-                  width={0.16}
-                  label={timerSec > 0 ? `${timerSec}秒` : '即時'}
-                  on={timerSec > 0}
-                  tint="#38bdf8"
-                  hint="撮影タイマー切替 (3秒 / 即時)"
-                  onPress={() => setTimerSec((s) => (s > 0 ? 0 : countdownSeconds))}
-                />
-                <GlassButton
                   id={`${toolId}-cycle-cat`}
-                  position={[0.04, 0, 0.014]}
+                  position={[-0.06, 0, 0.014]}
                   shape="pill"
                   size={0.072}
-                  width={0.18}
+                  width={0.19}
                   label={
                     QUICK_CATEGORIES.find((c) => c.key === category)?.shortLabel ?? '不具合'
                   }
@@ -458,10 +445,10 @@ export function QACaptureTool({
                 />
                 <GlassButton
                   id={`${toolId}-open-list`}
-                  position={[0.25, 0, 0.014]}
+                  position={[0.16, 0, 0.014]}
                   shape="pill"
                   size={0.072}
-                  width={0.18}
+                  width={0.19}
                   icon={QA_ICONS.check}
                   label="一覧"
                   tint="#34d399"
@@ -470,7 +457,7 @@ export function QACaptureTool({
                 />
                 <GlassButton
                   id={`${toolId}-slim-close`}
-                  position={[0.44, 0, 0.014]}
+                  position={[0.35, 0, 0.014]}
                   shape="round"
                   size={0.064}
                   icon={QA_ICONS.close}
