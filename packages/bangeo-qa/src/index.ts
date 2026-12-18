@@ -1,11 +1,10 @@
 export * from './core';
-export * from './desktop';
 export * from './xrift/adapters';
 export * from './xrift/capture';
 export * from './xrift/BangeoQAProvider';
 export * from './xrift/QAMarker3D';
 export * from './xrift/QACaptureTool';
 export * from './xrift/QABoard3D';
-export * from './xrift/QAToggleDock3D';
 export * from './xrift/QAOrb3D';
+export * from './xrift/QAViewfinderLens';
 export { setGlassEnvironment, type GlassEnvironment } from './xrift/glass-ui';

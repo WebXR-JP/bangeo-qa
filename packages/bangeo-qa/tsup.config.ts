@@ -5,7 +5,6 @@ export default defineConfig({
     index: 'src/index.ts',
     'core/index': 'src/core/index.ts',
     'xrift/index': 'src/xrift/index.ts',
-    'desktop/index': 'src/desktop/index.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,

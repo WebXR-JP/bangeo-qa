@@ -14,6 +14,7 @@ import { useBangeoQA } from './BangeoQAProvider';
 import { captureAnnotatedScreenshot } from './capture';
 import { GlassButton, GlassField, GlassPlate } from './glass-ui';
 import { createHoloRingMaterial, createRoundedRectGeometry } from './glassVisuals';
+import { LOUPE_FOV, QAViewfinderLens } from './QAViewfinderLens';
 import { QA_ICONS } from './qaIcons';
 
 const QUICK_CATEGORIES: Array<{ key: QACategory; shortLabel: string }> = [
@@ -139,7 +140,7 @@ export function QACaptureTool({
       }
     }
 
-    // フローティングUIを視界の邪魔にならない下端（照準中）または右下（撮影後）へ滑らかに追従
+    // フローティングUIを視界の下寄り（虫眼鏡ファインダー）または右下（撮影後カード）へ滑らかに追従
     if (hudRef.current) {
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camQuat);
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camQuat);
@@ -151,8 +152,9 @@ export function QACaptureTool({
             .add(up.multiplyScalar(-0.16))
         : camPos
             .clone()
-            .add(forward.clone().multiplyScalar(1.15))
-            .add(up.multiplyScalar(-0.3));
+            .add(forward.clone().multiplyScalar(1.08))
+            .add(right.multiplyScalar(0.24))
+            .add(up.multiplyScalar(-0.14));
       hudRef.current.position.lerp(targetPos, 0.16);
       hudRef.current.lookAt(camPos);
     }
@@ -171,6 +173,7 @@ export function QACaptureTool({
     try {
       if (hudRef.current) hudRef.current.visible = false;
       const capture = await captureAnnotatedScreenshot(gl, scene, camera, {
+        fov: LOUPE_FOV,
         spatial,
         caption: QA_CATEGORY_LABELS[category],
       });
@@ -293,66 +296,77 @@ export function QACaptureTool({
         </Billboard>
       )}
 
-      {/* GlassUI 操作UI: 照準中は極薄1行バー、撮影後だけコンパクト送信カード */}
+      {/* GlassUI 操作UI: 照準中は虫眼鏡ライブファインダー、撮影後だけコンパクト送信カード */}
       <group ref={hudRef} name="bangeo-qa-hud">
         {!pendingDraft ? (
-          <group scale={0.78}>
-            <GlassPlate width={0.72} height={0.165}>
-              <mesh position={[0, 0, -0.01]} geometry={slimBarBackGeo}>
-                <meshBasicMaterial color="#09101d" transparent opacity={0.76} />
-              </mesh>
-              <GlassButton
-                id={`${toolId}-quick-shot`}
-                position={[-0.21, 0, 0.014]}
-                shape="pill"
-                size={0.078}
-                width={0.22}
-                icon={QA_ICONS.target}
-                label="撮影"
-                tint="#ff5c7a"
-                hint="ここを丸印撮影"
-                onPress={() => void handlePlacePinAndCapture()}
-              />
-              <GlassButton
-                id={`${toolId}-cycle-cat`}
-                position={[0.04, 0, 0.014]}
-                shape="pill"
-                size={0.072}
-                width={0.2}
-                label={
-                  QUICK_CATEGORIES.find((c) => c.key === category)?.shortLabel ?? '不具合'
-                }
-                on
-                tint={QA_CATEGORY_COLORS[category]}
-                hint="カテゴリ切替"
-                onPress={() => {
-                  const idx = QUICK_CATEGORIES.findIndex((c) => c.key === category);
-                  const next = QUICK_CATEGORIES[(idx + 1) % QUICK_CATEGORIES.length];
-                  setCategory(next.key);
-                }}
-              />
-              <GlassButton
-                id={`${toolId}-slim-close`}
-                position={[0.25, 0, 0.014]}
-                shape="round"
-                size={0.064}
-                icon={QA_ICONS.close}
-                tint="#94a3b8"
-                hint="終了"
-                onPress={handleCancel}
-              />
-            </GlassPlate>
-            {statusMessage && (
-              <Text
-                position={[0, -0.115, 0.01]}
-                fontSize={0.026}
-                color="#7dd3fc"
-                anchorX="center"
-                anchorY="middle"
-              >
-                {statusMessage}
-              </Text>
-            )}
+          <group>
+            {/* 虫眼鏡ライブファインダー（今見ている先の映像がリアルタイム拡大表示・押すと即撮影） */}
+            <QAViewfinderLens
+              id={`${toolId}-loupe`}
+              radius={0.145}
+              fov={LOUPE_FOV}
+              onCapture={() => void handlePlacePinAndCapture()}
+            />
+
+            {/* レンズすぐ下の極薄1行操作バー */}
+            <group position={[0, -0.235, 0.005]} scale={0.68}>
+              <GlassPlate width={0.72} height={0.165}>
+                <mesh position={[0, 0, -0.01]} geometry={slimBarBackGeo}>
+                  <meshBasicMaterial color="#09101d" transparent opacity={0.76} />
+                </mesh>
+                <GlassButton
+                  id={`${toolId}-quick-shot`}
+                  position={[-0.21, 0, 0.014]}
+                  shape="pill"
+                  size={0.078}
+                  width={0.22}
+                  icon={QA_ICONS.target}
+                  label="撮影"
+                  tint="#ff5c7a"
+                  hint="虫眼鏡に映っている場所を撮影"
+                  onPress={() => void handlePlacePinAndCapture()}
+                />
+                <GlassButton
+                  id={`${toolId}-cycle-cat`}
+                  position={[0.04, 0, 0.014]}
+                  shape="pill"
+                  size={0.072}
+                  width={0.2}
+                  label={
+                    QUICK_CATEGORIES.find((c) => c.key === category)?.shortLabel ?? '不具合'
+                  }
+                  on
+                  tint={QA_CATEGORY_COLORS[category]}
+                  hint="カテゴリ切替"
+                  onPress={() => {
+                    const idx = QUICK_CATEGORIES.findIndex((c) => c.key === category);
+                    const next = QUICK_CATEGORIES[(idx + 1) % QUICK_CATEGORIES.length];
+                    setCategory(next.key);
+                  }}
+                />
+                <GlassButton
+                  id={`${toolId}-slim-close`}
+                  position={[0.25, 0, 0.014]}
+                  shape="round"
+                  size={0.064}
+                  icon={QA_ICONS.close}
+                  tint="#94a3b8"
+                  hint="終了"
+                  onPress={handleCancel}
+                />
+              </GlassPlate>
+              {statusMessage && (
+                <Text
+                  position={[0, -0.115, 0.01]}
+                  fontSize={0.026}
+                  color="#7dd3fc"
+                  anchorX="center"
+                  anchorY="middle"
+                >
+                  {statusMessage}
+                </Text>
+              )}
+            </group>
           </group>
         ) : (
           <group scale={0.64}>

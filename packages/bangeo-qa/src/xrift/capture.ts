@@ -6,6 +6,8 @@ export interface CaptureAnnotatedScreenshotOptions {
   width?: number;
   /** キャプチャ画像の高さ（デフォルト: 540） */
   height?: number;
+  /** キャプチャ時の視野角（虫眼鏡ズームと一致させる場合に指定） */
+  fov?: number;
   /** 3D空間上の丸印情報（指定するとスクリーンショット上に丸印を合成描画） */
   spatial?: SpatialAnnotation;
   /** 丸印の近くに焼き込むキャプション（任意） */
@@ -52,7 +54,7 @@ export async function captureAnnotatedScreenshot(
 
   // キャプチャ専用のモノラル PerspectiveCamera を構築
   const fov =
-    sourceCamera instanceof THREE.PerspectiveCamera ? sourceCamera.fov : 60;
+    options.fov ?? (sourceCamera instanceof THREE.PerspectiveCamera ? sourceCamera.fov : 60);
   const captureCamera = new THREE.PerspectiveCamera(fov, width / height, 0.05, 1000);
   captureCamera.position.copy(camPos);
   captureCamera.quaternion.copy(camQuat);
@@ -66,6 +68,15 @@ export async function captureAnnotatedScreenshot(
     type: THREE.UnsignedByteType,
   });
 
+  // スクリーンショットに bangeo-qa 自身のUIや玉が写り込まないよう一時非表示
+  const hiddenObjects: THREE.Object3D[] = [];
+  scene.traverse((obj) => {
+    if (obj.name.startsWith('bangeo-qa-') && obj.visible) {
+      obj.visible = false;
+      hiddenObjects.push(obj);
+    }
+  });
+
   const prevTarget = gl.getRenderTarget();
   const prevXrEnabled = gl.xr.enabled;
   const pixelBuffer = new Uint8Array(width * height * 4);
@@ -76,6 +87,9 @@ export async function captureAnnotatedScreenshot(
     gl.render(scene, captureCamera);
     gl.readRenderTargetPixels(renderTarget, 0, 0, width, height, pixelBuffer);
   } finally {
+    for (const obj of hiddenObjects) {
+      obj.visible = true;
+    }
     gl.setRenderTarget(prevTarget);
     gl.xr.enabled = prevXrEnabled;
     renderTarget.dispose();
