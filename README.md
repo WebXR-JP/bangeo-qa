@@ -42,6 +42,19 @@ export function MyWorld() {
 }
 ```
 
+### XRift ワールドアイテムとして使う場合
+
+ワールドのコードを編集せず、XRift の設置型アイテムとしてアップロード・配置することもできます。
+
+```bash
+git clone https://github.com/WebXR-JP/bangeo-qa.git
+cd bangeo-qa
+npm install
+npm run build:item
+cd packages/bangeo-qa-item
+xrift upload item
+```
+
 ## 使い方
 
 1. **虫眼鏡を掴む（Grab）** — 入口に浮かぶ虫眼鏡を XRift の Grab で掴むと、目の前にライブファインダーと操作バーが現れます。離すと元の場所へ戻り、UI も閉じます。

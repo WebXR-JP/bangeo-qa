@@ -99,12 +99,14 @@ export function XRiftBangeoQAProvider({
 }
 
 export interface BangeoQAWorldWidgetProps {
-  /** オーブの初期配置座標 */
+  /** 虫眼鏡の初期配置座標 */
   position?: [number, number, number];
   /** ワールドのバージョン文字列 */
   worldVersion?: string;
   /** World Storage のキー空間 */
   namespace?: string;
+  /** Interactable / Grabbable 用の固有IDプレフィックス（複数設置時の衝突防止） */
+  idPrefix?: string;
   /** 音声認識の言語（既定: 'ja-JP'） */
   voiceLang?: string;
   /** 文字起こしと同時に音声ファイルも保存するか */
@@ -117,9 +119,11 @@ export interface BangeoQAWorldWidgetProps {
 
 function XRiftBoardWithTeleport({
   position,
+  boardId,
   voiceLang,
 }: {
   position: [number, number, number];
+  boardId: string;
   voiceLang?: string;
 }) {
   const { teleport } = useTeleport();
@@ -134,6 +138,7 @@ function XRiftBoardWithTeleport({
   return (
     <QABoard3D
       position={position}
+      boardId={boardId}
       voiceLang={voiceLang}
       onTeleportToSpatial={handleTeleport}
     />
@@ -147,11 +152,14 @@ export function BangeoQAWorldWidget({
   position = [0, 1.3, -2.5],
   worldVersion,
   namespace = 'bangeo-qa',
+  idPrefix,
   voiceLang = 'ja-JP',
   recordAudio = true,
   defaultEnabled = false,
   lockUploadedFiles = true,
 }: BangeoQAWorldWidgetProps) {
+  const prefix = idPrefix ?? namespace;
+
   return (
     <XRiftBangeoQAProvider
       namespace={namespace}
@@ -159,13 +167,17 @@ export function BangeoQAWorldWidget({
       defaultEnabled={defaultEnabled}
       lockUploadedFiles={lockUploadedFiles}
     >
-      <QAOrb3D homePosition={position} orbId={`${namespace}-orb`} />
-      <XRiftBoardWithTeleport position={position} voiceLang={voiceLang} />
+      <QAOrb3D homePosition={position} orbId={`${prefix}-orb`} />
+      <XRiftBoardWithTeleport
+        position={position}
+        boardId={`${prefix}-board`}
+        voiceLang={voiceLang}
+      />
       <QAMarkerList3D />
       <QACaptureTool
         voiceLang={voiceLang}
         recordAudio={recordAudio}
-        toolId={`${namespace}-capture`}
+        toolId={`${prefix}-capture`}
       />
     </XRiftBangeoQAProvider>
   );

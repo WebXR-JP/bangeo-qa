@@ -7,4 +7,5 @@ export * from './QABoard3D';
 export * from './QAOrb3D';
 export * from './QAViewfinderLens';
 export * from './BangeoQAWorldWidget';
+export * from './BangeoQAItem';
 export { setGlassEnvironment, type GlassEnvironment } from './glass-ui';

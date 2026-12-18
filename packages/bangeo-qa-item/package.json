@@ -1,0 +1,33 @@
+{
+  "name": "@webxr-jp/bangeo-qa-item",
+  "version": "0.2.0",
+  "private": true,
+  "description": "XRift placeable item build for bangeo-qa",
+  "type": "module",
+  "main": "./dist/remoteEntry.js",
+  "module": "./dist/remoteEntry.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@webxr-jp/bangeo-qa": "*",
+    "@xrift/world-components": "latest"
+  },
+  "devDependencies": {
+    "@originjs/vite-plugin-federation": "^1.4.1",
+    "@react-three/drei": "^10.0.0",
+    "@react-three/fiber": "^9.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.176.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.176.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3"
+  }
+}

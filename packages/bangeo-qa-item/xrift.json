@@ -1,0 +1,8 @@
+{
+  "item": {
+    "distDir": "./dist",
+    "buildCommand": "npm run build",
+    "title": "bangeo-qa",
+    "description": "XRift ワールドに設置して使える空間フィードバック虫眼鏡アイテム（3秒カウントダウン撮影・音声入力・Markdownコピー対応）"
+  }
+}
